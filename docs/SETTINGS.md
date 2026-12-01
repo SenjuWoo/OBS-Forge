@@ -5,7 +5,8 @@ the canvas, FPS, bitrate and encoder ids (see [PRESETS.md](PRESETS.md)); the res
 same. OBS rewrites these files when you change something in the UI; `Verify.ps1` tells you
 when a profile has drifted away from the pack.
 
-Keys were checked against the OBS 33.0.2 source. Since OBS 31 the NVENC encoders
+Keys were checked against the OBS 33.0.2 source; 33.0.3 changes only the build toolchain
+and the version number, and every preset was re-run in a real OBS 33.0.3. Since OBS 31 the NVENC encoders
 (`obs_nvenc_*`) read `preset` and `adaptive_quantization`; the older `preset2` / `psycho_aq`
 keys are only translated for the pre-31 encoder ids, so OBS-Forge 0.1.0's record preset P4
 was silently ignored (it ran P5). 0.2.0 writes the current keys and upgrades old installs.

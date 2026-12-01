@@ -9,6 +9,11 @@ Needs OBS installed and a GPU for the hardware families. Local only (not in CI).
 
     powershell -NoProfile -ExecutionPolicy Bypass -File tests\Runtime-Smoke.ps1
     powershell -NoProfile -ExecutionPolicy Bypass -File tests\Runtime-Smoke.ps1 -Preset 1080p60,youtube-1080p60 -Seconds 8
+    powershell -NoProfile -ExecutionPolicy Bypass -File tests\Runtime-Smoke.ps1 -Preset all
+
+Per pass it checks: recording started, canvas format and output resolution, every scene of
+the collection loaded, a recording file was written, both audio devices loaded, and (NVENC)
+the logged encoder settings equal the JSON the installer wrote.
 
 Two passes per preset: the record encoder as installed, then RecEncoder=none so the
 recording runs on the stream encoder and its settings get logged too.
@@ -50,6 +55,7 @@ $I = & (Join-Path $Root 'Install.ps1') -ConfigRoot $Config -Preset $Preset -Enco
 Write-Host ($I.Trim() -split "`r?`n" | Where-Object { $_ -match '^(Best|encoder|installed|scenes|  OBS-Forge)' } | Out-String).TrimEnd()
 
 $Fail = 0
+$Seen = @()
 function Set-IniValue([string]$Path, [string]$Section, [string]$Key, [string]$Value) {
     $Ini = ConvertFrom-ForgeIniText ([System.IO.File]::ReadAllText($Path))
     if (-not $Ini.Contains($Section)) { $Ini[$Section] = [ordered]@{} }
@@ -107,6 +113,19 @@ foreach ($P in (Get-ForgePreset $Preset)) {
         if ($Text -match 'Recording Start') { Write-Host 'ok   recording started' } else { $Errors += 'recording did not start' }
         $Fmt = [regex]::Matches($Text, 'format:\s+(\S+)\s*\r?\n'); $Yuv = [regex]::Matches($Text, 'YUV mode:\s+([^\r\n]+)')
         if ($Fmt.Count) { Write-Host "ok   canvas $($Fmt[$Fmt.Count-1].Groups[1].Value) / $($Yuv[$Yuv.Count-1].Groups[1].Value)" }
+        $Res = [regex]::Matches($Text, 'output resolution:\s*(\d+x\d+)')
+        $WantRes = "$($P.Width)x$($P.Height)"
+        if ($Res.Count -and $Res[$Res.Count-1].Groups[1].Value -eq $WantRes) { Write-Host "ok   canvas $WantRes" }
+        else { $Errors += "output resolution is not $WantRes" }
+        # Scene load: every scene of the collection is listed under 'Loaded scenes:'.
+        $CollJson = Get-Content -LiteralPath (Join-Path $Config "basic\scenes\$($P.Collection).json") -Raw | ConvertFrom-Json
+        $Missing = @($CollJson.scene_order | ForEach-Object { $_.name } | Where-Object { $Text -notmatch "- scene '$([regex]::Escape($_))'" })
+        if ($Text -match 'Loaded scenes:' -and $Missing.Count -eq 0) { Write-Host "ok   scenes loaded ($(@($CollJson.scene_order).Count) from '$($P.Collection)')" }
+        else { $Errors += "scenes not loaded: $($Missing -join ', ')" }
+        $NewFiles = @(Get-ChildItem -LiteralPath $RecDir -File -ErrorAction SilentlyContinue | Where-Object { $Seen -notcontains $_.FullName })
+        $Seen += @($NewFiles | ForEach-Object { $_.FullName })
+        if ($NewFiles.Count -and ($NewFiles | Measure-Object Length -Sum).Sum -gt 100KB) { Write-Host "ok   recording written ($([math]::Round(($NewFiles | Measure-Object Length -Sum).Sum / 1MB, 1)) MB)" }
+        else { $Errors += 'no recording file (or under 100 KB) for this pass' }
         if ($Text -match "\[Loaded global audio device\]: 'Desktop Audio'") { Write-Host 'ok   Desktop Audio loaded' } else { $Errors += 'Desktop Audio not loaded' }
         if ($Text -match "\[Loaded global audio device\]: 'Mic/Aux'") { Write-Host 'ok   Mic/Aux loaded' } else { $Errors += 'Mic/Aux not loaded' }
         $Block = Get-EncoderBlock $Text

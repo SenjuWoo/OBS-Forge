@@ -1,6 +1,13 @@
 # STATE · OBS-Forge
 
-Updated 2026-12-01 · **0.3.0** (last known good: v0.3.0; previous v0.2.1)
+Updated 2026-12-01 · **0.3.1** (last known good: v0.3.1; previous v0.3.0)
+
+**0.3.1.** Tested on OBS 33.0.3 (toolchain-only release: 3 commits, no encoder/config
+source change). `tests/Runtime-Smoke.ps1 -Preset all` against the real OBS 33.0.3 (portable
+junction copy, NVIDIA NVENC): 9 presets / 11 passes PASS - recording started, canvas format
+and output resolution, all 4 scenes loaded, a recording written per pass, Desktop Audio +
+Mic/Aux, logged encoder settings equal the installed JSON (stream presets P5/CBR/H.264 High or
+HEVC Main; record presets HEVC CQP 18 P5). README encoder table brought in line with 0.3.0.
 
 **0.3.0.** Stream presets record with the stream encoder on every family (`RecEncoder=none`,
 no `recordEncoder.json`): one video encode. Cause: a real multistream on an RTX 4080 SUPER
@@ -27,7 +34,8 @@ claim (F5). See PLAN.md for every finding and its evidence.
   files, all presets x families, caps fallbacks, INI merge, collection geometry, clean
   install / re-run / -Force / encoder switch, all-presets x264, Verify drift cases,
   0.1.0 upgrade, foreign profile, uninstall).
-- `tests/Runtime-Smoke.ps1` against the real OBS 33.0.2 (portable junction copy, NVIDIA Ada
+- 0.3.1: `tests/Runtime-Smoke.ps1 -Preset all` PASS against the real OBS 33.0.3 (see above).
+- 0.2.0: `tests/Runtime-Smoke.ps1` against the real OBS 33.0.2 (portable junction copy, NVIDIA Ada
   GPU): 1080p60, YouTube 1080p60, Record 1440p60, Vertical - record and stream encoders
   both started; OBS log shows exactly the JSON values (record P4/CQ22/HEVC Main, stream
   P5/H.264 High/CBR 6000, YouTube HEVC Main 12000, 1440p record with stream at 1920x1080,

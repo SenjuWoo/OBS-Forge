@@ -13,7 +13,7 @@ Every OBS key written here was checked against the OBS 33.0.2 source:
   frontend/widgets/OBSBasic_SceneCollections.cpp (global audio device keys)
 #>
 
-$script:PackVersion = '0.3.0'
+$script:PackVersion = '0.3.1'
 $script:PackRoot = Split-Path -Parent $PSScriptRoot
 $script:MarkerName = 'obs-forge.json'
 $script:ProfilePrefix = 'OBS-Forge '

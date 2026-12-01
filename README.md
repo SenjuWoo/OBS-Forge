@@ -36,7 +36,7 @@ The four scenes, the centred label and both audio devices come from the pack. No
 
 ## Install
 
-1. Install [OBS Studio](https://obsproject.com) 31 or newer (33 is tested) and update your
+1. Install [OBS Studio](https://obsproject.com) 31 or newer (33.0.3 is tested) and update your
    graphics driver.
 2. **Close OBS.**
 3. Download `OBS-Forge-<version>.zip` from
@@ -75,15 +75,17 @@ Collection** menu (`OBS-Forge`, or `OBS-Forge Vertical` for 9:16).
 guidelines. Upload needed per preset, recording modes, and how to add your own:
 **[docs/PRESETS.md](docs/PRESETS.md)**.
 
-| Encoder family | Stream | Recording | Chosen when |
+| Encoder family | Stream | Record presets | Chosen when |
 |---|---|---|---|
-| NVIDIA NVENC | H.264 / HEVC, P5, high quality | separate HEVC session | OBS's NVENC probe finds it |
-| AMD AMF | H.264 / HEVC, quality | separate HEVC session | OBS's AMF probe finds it |
-| Intel Quick Sync | H.264 / HEVC, TU2 | separate HEVC session | OBS's Quick Sync probe finds it |
-| x264 (CPU) | H.264, veryfast | shares the stream encoder | nothing else is found |
+| NVIDIA NVENC | H.264 / HEVC, P5, high quality | HEVC CQ 18 | OBS's NVENC probe finds it |
+| AMD AMF | H.264 / HEVC, quality | HEVC CQ 18 | OBS's AMF probe finds it |
+| Intel Quick Sync | H.264 / HEVC, TU2 | HEVC CQ 18 | OBS's Quick Sync probe finds it |
+| x264 (CPU) | H.264, veryfast | x264 CRF 18 | nothing else is found |
 
-The YouTube presets fall back to H.264 at YouTube's H.264 bitrate when the encoder has no
-HEVC.
+Stream presets record with the stream encoder, so OBS runs one video encode and your
+recordings and replay clips come out at the stream bitrate. The Record presets add a
+separate high-quality recording encoder. The YouTube presets fall back to H.264 at
+YouTube's H.264 bitrate when the encoder has no HEVC.
 
 ## What you get in OBS
 
@@ -200,7 +202,7 @@ From a plain PowerShell window, prefix each command with
 **Uninstall:** double-click `Uninstall.cmd`. It removes only OBS-Forge profiles and
 collections, after a backup.
 
-**Requirements:** Windows 10/11, OBS Studio 31+ (33 tested), Windows PowerShell 5.1
+**Requirements:** Windows 10/11, OBS Studio 31+ (33.0.3 tested), Windows PowerShell 5.1
 (built in) or PowerShell 7. A GPU with a hardware encoder is needed for the hardware
 presets; without one, the presets use x264.
 

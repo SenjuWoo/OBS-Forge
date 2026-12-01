@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1 (2026-12-01)
+
+- Tested with OBS Studio 33.0.3. 33.0.3 changes only the build toolchain and the version
+  number; every preset was re-run in a real OBS 33.0.3 with NVIDIA NVENC: the scenes load,
+  a recording is written, and the encoder runs with exactly the settings the installer wrote.
+- README: the encoder table now says what 0.3.0 changed. Stream presets record with the
+  stream encoder; the Record presets add an HEVC CQ 18 (x264: CRF 18) recording encoder.
+- `tests\Runtime-Smoke.ps1` also checks the output resolution, that every scene of the
+  collection loaded, and that each pass wrote a recording. `-Preset all` runs every preset.
+
 ## 0.3.0 (2026-12-01)
 
 - **Stream presets run one video encode.** Recordings and the replay buffer now share the
