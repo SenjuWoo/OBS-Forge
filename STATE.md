@@ -1,6 +1,15 @@
 # STATE · OBS-Forge
 
-Updated 2026-11-24 · **0.2.1** (last known good: v0.2.1; previous v0.2.0)
+Updated 2026-12-01 · **0.3.0** (last known good: v0.3.0; previous v0.2.1)
+
+**0.3.0.** Stream presets record with the stream encoder on every family (`RecEncoder=none`,
+no `recordEncoder.json`): one video encode. Cause: a real multistream on an RTX 4080 SUPER
+froze OBS three times when its second NVENC session died with the GPU video engine timeout
+(LiveKernelEvent 141, NVENC error 8) under game capture + remote-play decode + frame generation.
+Record presets keep their own encoder. `tests/Run-Tests.ps1` 693 assertions PASS (PS 5.1);
+the old recordEncoder golden comparisons for the stream presets were replaced by the new
+contract. Not re-run here: `tests/Runtime-Smoke.ps1` (the shared path was already runtime-proven
+for x264 in 0.2.0).
 
 **Goal.** A fresh OBS install that streams or records well in one install step, on any
 GPU: SDR 8-bit Rec.709, presets for Twitch/Kick/Rumble, YouTube, recording and vertical,

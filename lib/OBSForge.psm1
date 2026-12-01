@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 <#
 OBS-Forge shared module: preset catalogue, encoder capability probe, profile and scene
 collection builders, install/upgrade logic. Used by Install.ps1, Verify.ps1 and
@@ -13,7 +13,7 @@ Every OBS key written here was checked against the OBS 33.0.2 source:
   frontend/widgets/OBSBasic_SceneCollections.cpp (global audio device keys)
 #>
 
-$script:PackVersion = '0.2.1'
+$script:PackVersion = '0.3.0'
 $script:PackRoot = Split-Path -Parent $PSScriptRoot
 $script:MarkerName = 'obs-forge.json'
 $script:ProfilePrefix = 'OBS-Forge '
@@ -276,10 +276,16 @@ function Get-ForgeStreamPlan {
 function Get-ForgeRecordPlan {
     param($Preset, [string]$Family, $Caps)
     $F = $script:Families[$Family]
-    if ($Family -eq 'x264' -and $Preset.Record -eq 'light') {
-        # No hardware encoder: a second x264 session would eat the CPU the game needs, so
-        # recording shares the stream encoder.
-        return @{ Codec = 'h264'; Id = 'none'; Shared = $true }
+    if ($Preset.Record -eq 'light') {
+        # Streaming presets: recordings and the replay buffer share the stream encode, so OBS runs
+        # one video encode. On x264 a second session eats the CPU the game needs. On a GPU a second
+        # hardware session competes with everything else on the video engine (game capture, remote
+        # play decoding, frame generation, optical flow); with that load an NVIDIA video engine
+        # timed out (Windows LiveKernelEvent 141, NVENC error 8) and OBS froze minutes into a
+        # multistream. Record presets keep their own high-quality encoder.
+        $Codec = 'h264'
+        if ($Family -ne 'x264') { $Codec = (Get-ForgeStreamPlan $Preset $Family $Caps).Codec }
+        return @{ Codec = $Codec; Id = 'none'; Shared = $true }
     }
     $Codec = 'hevc'
     if (-not $F.Hevc) { $Codec = 'h264' }

@@ -13,7 +13,7 @@
 #   StreamCodec  h264 or hevc (x264 has no HEVC and falls back to H.264 at H264Kbps)
 #   StreamKbps   video bitrate for StreamCodec
 #   H264Kbps     video bitrate when the stream falls back to H.264 (hevc presets only)
-#   Record       light   = cheap second encoder that runs while you play and stream
+#   Record       light   = recordings + replay buffer share the stream encode (one video encode)
 #                quality = high-quality recording for record-only use
 #   StreamRescale optional WxH the stream is scaled to (recording keeps the full canvas)
 #   Collection   scene collection the preset is meant for

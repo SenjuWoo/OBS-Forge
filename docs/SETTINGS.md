@@ -54,13 +54,17 @@ was silently ignored (it ran P5). 0.2.0 writes the current keys and upgrades old
 
 ## `recordEncoder.json`
 
+Written for the Record presets only. Stream presets set `RecEncoder=none` (use the stream
+encoder: one video encode, see [PRESETS.md](PRESETS.md#recording-modes)) and have no
+`recordEncoder.json`.
+
 | Key | Value | Why |
 |---|---|---|
 | `rate_control` | `CQP` | Constant quality; file size follows the content. |
-| `cqp` | 22 | Visually clean for a stream recording. 20 is a master, 24 is smaller. |
-| `preset` | `p4` | One step faster than the stream preset: this session runs while you play. (Record presets: `p5`, CQ 18.) |
+| `cqp` | 18 | Record presets: near-transparent masters. |
+| `preset` | `p5` | Same quality preset as the stream. |
 | `profile` | `main` | 8-bit HEVC. Never `main10` on an SDR canvas. |
-| `bf` | 0 | No B-frames: cheapest for the second session. (Record presets: 2 where supported.) |
+| `bf` | 2 | Where the GPU supports them (the installer asks the NVENC probe), else 0. |
 | `multipass` | `qres` | Quarter-resolution motion search, faster than full. |
 
 ## `[Output]`
@@ -75,8 +79,7 @@ was silently ignored (it ran P5). 0.2.0 writes the current keys and upgrades old
 ## Other encoders
 
 AMD AMF, Intel Quick Sync and x264 get the equivalent settings: CBR at the same bitrate,
-2 s keyframes, H.264 `high` / HEVC `main` (8-bit), and for recording CQP 22 (light) or 18
-(quality). The exact JSON per family is in [PRESETS.md](PRESETS.md) and
+2 s keyframes, H.264 `high` / HEVC `main` (8-bit), and for the Record presets CQP 18. The exact JSON per family is in [PRESETS.md](PRESETS.md) and
 `lib/OBSForge.psm1` (`New-ForgeStreamSettings`, `New-ForgeRecordSettings`).
 
 ## `obs-forge.json`

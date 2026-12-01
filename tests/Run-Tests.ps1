@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 <#
 OBS-Forge test suite. No dependencies; runs under Windows PowerShell 5.1 and PowerShell 7.
 
@@ -88,8 +88,12 @@ Test-Case 'golden: 1080p60/1080p30 NVENC match 0.1.0 except the fixed keys' {
         $P = Get-ForgePreset $Id
         $B = Get-ForgeProfileBuild $P 'nvenc' $CapsNv
         $Dir = Join-Path $Fixtures "profiles\$($P.Name)"
-        AssertEq (Norm ([System.IO.File]::ReadAllText((Join-Path $Dir 'basic.ini')))) (Norm (ConvertTo-ForgeIniText $B.Ini)) "$Id basic.ini identical to 0.1.0"
-        foreach ($Pair in @(@('streamEncoder.json', $B.Stream), @('recordEncoder.json', $B.Record))) {
+        # 0.3.0: the replay buffer / recording shares the stream encode (one video encode), so the only
+        # basic.ini difference is RecEncoder and there is no recordEncoder.json any more.
+        $Golden = (Norm ([System.IO.File]::ReadAllText((Join-Path $Dir 'basic.ini')))) -replace 'RecEncoder=obs_nvenc_hevc_tex', 'RecEncoder=none'
+        AssertEq $Golden (Norm (ConvertTo-ForgeIniText $B.Ini)) "$Id basic.ini identical to 0.1.0 except RecEncoder"
+        Assert ($null -eq $B.Record) "$Id has no separate record encoder"
+        foreach ($Pair in @(,@('streamEncoder.json', $B.Stream))) {
             $Old = Read-Json (Join-Path $Dir $Pair[0])
             $New = (ConvertTo-ForgeJson $Pair[1]) | ConvertFrom-Json
             foreach ($Prop in $Old.PSObject.Properties) {
@@ -126,7 +130,11 @@ Test-Case 'every preset builds for every encoder family' {
             }
             else {
                 AssertEq $P.StreamCodec $B.StreamPlan.Codec "$($P.Id)/$F stream codec kept"
-                AssertEq 'hevc' $B.RecordPlan.Codec "$($P.Id)/$F records HEVC"
+                if ($P.Record -eq 'light') {
+                    AssertEq 'none' $B.RecordPlan.Id "$($P.Id)/$F streaming preset records with the stream encoder"
+                    Assert ($null -eq $B.Record) "$($P.Id)/$F no record json"
+                }
+                else { AssertEq 'hevc' $B.RecordPlan.Codec "$($P.Id)/$F records HEVC" }
             }
         }
     }
@@ -147,7 +155,8 @@ Test-Case 'capability fallbacks' {
     $B = Get-ForgeProfileBuild (Get-ForgePreset 'youtube-1440p60') 'nvenc' $CapsNoHevc
     AssertEq 'h264' $B.StreamPlan.Codec 'no HEVC -> H.264 stream'
     AssertEq 34000 $B.StreamPlan.Kbps 'no HEVC -> H.264 bitrate'
-    AssertEq 'obs_nvenc_h264_tex' $B.RecordPlan.Id 'no HEVC -> H.264 recording'
+    AssertEq 'none' $B.RecordPlan.Id 'streaming preset shares the stream encoder'
+    AssertEq 'obs_nvenc_h264_tex' (Get-ForgeProfileBuild (Get-ForgePreset 'record-1440p60') 'nvenc' $CapsNoHevc).RecordPlan.Id 'no HEVC -> H.264 recording'
     $Q = Get-ForgeProfileBuild (Get-ForgePreset 'record-1080p60') 'nvenc' $CapsNoHevc
     AssertEq 0 $Q.Record.bf 'no B-frames when the probe reports none'
     $U = Get-ForgeProfileBuild (Get-ForgePreset 'record-1080p60') 'nvenc' $CapsNone
@@ -209,7 +218,9 @@ Test-Case 'clean install, verify, re-run, force, encoder switch' {
     AssertEq 0 $I.Code "install exit`n$($I.Out)"
     foreach ($N in 'OBS-Forge 1080p60', 'OBS-Forge 1080p30') {
         $D = Join-Path $R "basic\profiles\$N"
-        foreach ($F in 'basic.ini', 'streamEncoder.json', 'recordEncoder.json', 'obs-forge.json') { Assert (Test-Path -LiteralPath (Join-Path $D $F)) "$N/$F written" }
+        foreach ($F in 'basic.ini', 'streamEncoder.json', 'obs-forge.json') { Assert (Test-Path -LiteralPath (Join-Path $D $F)) "$N/$F written" }
+        Assert (-not (Test-Path -LiteralPath (Join-Path $D 'recordEncoder.json'))) "$N records with the stream encoder (no recordEncoder.json)"
+        AssertEq 'none' (Read-Ini (Join-Path $D 'basic.ini'))['AdvOut']['RecEncoder'] "$N RecEncoder=none"
         AssertEq (Get-ForgeVersion) (Read-Json (Join-Path $D 'obs-forge.json')).version "$N marker version"
         $Bytes = [System.IO.File]::ReadAllBytes((Join-Path $D 'basic.ini'))
         Assert ($Bytes[0] -eq 0xEF -and $Bytes[1] -eq 0xBB -and $Bytes[2] -eq 0xBF) "$N basic.ini has the UTF-8 BOM OBS writes"
@@ -259,17 +270,18 @@ Test-Case 'all presets install with x264 and verify' {
 
 Test-Case 'verify catches drift without crashing' {
     $R = New-Root 'drift'
-    [void](Invoke-Script 'Install.ps1' @('-ConfigRoot', $R, '-NoProbe', '-Encoder', 'nvenc', '-IgnoreRunning'))
-    $D = Join-Path $R 'basic\profiles\OBS-Forge 1080p60'
+    [void](Invoke-Script 'Install.ps1' @('-ConfigRoot', $R, '-NoProbe', '-Encoder', 'nvenc', '-Preset', '1080p60,1080p30,record-1080p60', '-IgnoreRunning'))
+    $D = Join-Path $R 'basic\profiles\OBS-Forge Record 1080p60'
+    $Rec = Read-Json (Join-Path $D 'recordEncoder.json')
 
     # What OBS 33 writes after the user presses OK in Settings: new keys, no preset2.
-    Set-Content -LiteralPath (Join-Path $D 'recordEncoder.json') -Value '{ "rate_control": "CQP", "cqp": 20, "profile": "main", "preset": "p4" }'
+    Set-Content -LiteralPath (Join-Path $D 'recordEncoder.json') -Value ('{ "rate_control": "CQP", "cqp": 16, "profile": "main", "preset": "' + $Rec.preset + '" }')
     $V = Invoke-Script 'Verify.ps1' @('-ConfigRoot', $R, '-NoProbe')
     AssertEq 0 $V.Code "OBS-rewritten JSON passes`n$($V.Out)"
     Assert ($V.Out -notmatch 'null-valued') 'no crash on a JSON without preset2'
 
     # A 0.1.0-style legacy key is reported as a FAIL, not an exception.
-    Set-Content -LiteralPath (Join-Path $D 'recordEncoder.json') -Value '{ "rate_control": "CQP", "cqp": 22, "profile": "main", "preset2": "p4" }'
+    Set-Content -LiteralPath (Join-Path $D 'recordEncoder.json') -Value ('{ "rate_control": "CQP", "cqp": 18, "profile": "main", "preset2": "' + $Rec.preset + '" }')
     $V = Invoke-Script 'Verify.ps1' @('-ConfigRoot', $R, '-NoProbe')
     AssertEq 1 $V.Code 'legacy key fails'
     Assert ($V.Out -match "FAIL .*preset2.*OBS 31\+ ignores") "legacy key message`n$($V.Out)"
@@ -279,7 +291,8 @@ Test-Case 'verify catches drift without crashing' {
     AssertEq 1 $V.Code 'missing record JSON fails'
     Assert ($V.Out -match 'FAIL .*recordEncoder.json missing') 'missing record JSON message'
 
-    [void](Invoke-Script 'Install.ps1' @('-ConfigRoot', $R, '-NoProbe', '-Encoder', 'nvenc', '-Force', '-IgnoreRunning'))
+    [void](Invoke-Script 'Install.ps1' @('-ConfigRoot', $R, '-NoProbe', '-Encoder', 'nvenc', '-Preset', '1080p60,1080p30,record-1080p60', '-Force', '-IgnoreRunning'))
+    $D = Join-Path $R 'basic\profiles\OBS-Forge 1080p60'
     $Ini = Join-Path $D 'basic.ini'
     $T = [System.IO.File]::ReadAllText($Ini) -replace 'ColorSpace=709', 'ColorSpace=2100PQ' -replace 'ColorFormat=NV12', 'ColorFormat=P010'
     [System.IO.File]::WriteAllText($Ini, $T)
@@ -329,7 +342,8 @@ Test-Case 'upgrade from 0.1.0 keeps account, hotkeys, user settings and scenes' 
     $S = Read-Json (Join-Path $D 'streamEncoder.json')
     AssertEq 'p5' $S.preset 'stream preset key fixed'
     Assert ($null -eq $S.PSObject.Properties['preset2']) 'legacy key gone'
-    AssertEq 'p4' (Read-Json (Join-Path $D 'recordEncoder.json')).preset 'record preset now really P4'
+    Assert (-not (Test-Path -LiteralPath (Join-Path $D 'recordEncoder.json'))) 'upgrade drops the second record encoder'
+    AssertEq 'none' $After['AdvOut']['RecEncoder'] 'upgrade: recording shares the stream encoder'
     $C = Read-Json (Join-Path $R 'basic\scenes\OBS-Forge.json')
     AssertEq 'wasapi_output_capture' $C.DesktopAudioDevice1.id 'desktop audio added to the old collection'
     AssertEq 7 (@($C.sources | Where-Object { $_.id -ne 'scene' })).Count 'old scenes untouched (no game capture injected)'

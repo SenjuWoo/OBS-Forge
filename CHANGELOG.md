@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0 (2026-12-01)
+
+- **Stream presets run one video encode.** Recordings and the replay buffer now share the
+  stream encoder on every encoder family (`RecEncoder=none`, OBS "Use stream encoder"); until
+  0.2.1 GPUs ran a second HEVC CQ 22 session next to the stream. Under heavy video-engine load
+  (game capture + a remote-play decoder + frame generation / optical flow on the same NVIDIA
+  GPU) that second session went down with a video engine timeout (Windows LiveKernelEvent 141,
+  `nvEncUnlockBitstream failed: 8`) and OBS froze minutes into a multistream. Record presets
+  keep their own high-quality encoder. Clips from stream presets are now at the stream bitrate.
+- Upgrading from 0.2.x re-applies the stream profiles automatically and removes their
+  `recordEncoder.json`; `service.json`, hotkeys and soft settings are kept as before.
+
 ## 0.2.1 (2026-11-24)
 
 - New logo, GitHub social card and README with real OBS screenshots (main window, Output

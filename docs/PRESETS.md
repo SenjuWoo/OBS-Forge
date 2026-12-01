@@ -9,15 +9,15 @@ mode. The catalogue lives in [`presets/presets.psd1`](../presets/presets.psd1).
 
 | Preset | Canvas | FPS | Stream | Recording | Upload needed* |
 |---|---|---|---|---|---|
-| `1080p60` | 1920×1080 | 60 | H.264 6000 kbps | light HEVC CQ 22 | ~7 Mbps |
-| `1080p30` | 1920×1080 | 30 | H.264 4500 kbps | light HEVC CQ 22 | ~5.5 Mbps |
-| `720p60` | 1280×720 | 60 | H.264 4500 kbps | light HEVC CQ 22 | ~5.5 Mbps |
-| `720p30` | 1280×720 | 30 | H.264 3000 kbps | light HEVC CQ 22 | ~4 Mbps |
-| `youtube-1080p60` | 1920×1080 | 60 | HEVC 12 Mbps (H.264 17 Mbps on x264) | light HEVC CQ 22 | ~14 Mbps |
-| `youtube-1440p60` | 2560×1440 | 60 | HEVC 24 Mbps (H.264 34 Mbps on x264) | light HEVC CQ 22 | ~28 Mbps |
+| `1080p60` | 1920×1080 | 60 | H.264 6000 kbps | shares the stream encode | ~7 Mbps |
+| `1080p30` | 1920×1080 | 30 | H.264 4500 kbps | shares the stream encode | ~5.5 Mbps |
+| `720p60` | 1280×720 | 60 | H.264 4500 kbps | shares the stream encode | ~5.5 Mbps |
+| `720p30` | 1280×720 | 30 | H.264 3000 kbps | shares the stream encode | ~4 Mbps |
+| `youtube-1080p60` | 1920×1080 | 60 | HEVC 12 Mbps (H.264 17 Mbps on x264) | shares the stream encode | ~14 Mbps |
+| `youtube-1440p60` | 2560×1440 | 60 | HEVC 24 Mbps (H.264 34 Mbps on x264) | shares the stream encode | ~28 Mbps |
 | `record-1080p60` | 1920×1080 | 60 | H.264 6000 kbps | quality HEVC CQ 18 | – |
 | `record-1440p60` | 2560×1440 | 60 | H.264 6000 kbps, scaled to 1080p | quality HEVC CQ 18 | – |
-| `vertical` | 1080×1920 | 30 | H.264 6000 kbps | light HEVC CQ 22 | ~7 Mbps |
+| `vertical` | 1080×1920 | 30 | H.264 6000 kbps | shares the stream encode | ~7 Mbps |
 
 \* Video + audio + about 15 % headroom. Run a speed test; if your upload is below the
 number, pick the next preset down.
@@ -37,10 +37,14 @@ number, pick the next preset down.
 
 ## Recording modes
 
-- **light** (stream presets): a second hardware encoder session that runs while you play
-  and stream - HEVC Main 8-bit, CQ 22, preset P4 (NVENC) / balanced (AMF) / TU4 (Quick
-  Sync), no B-frames. On x264 there is no second session: the recording shares the stream
-  encoder so the CPU is not doubled.
+- **light** (stream presets): recordings and the replay buffer share the stream encode
+  (OBS: Recording Encoder = "Use stream encoder"), so OBS runs one video encode. A second
+  hardware session competes with everything else on the GPU's video engine - game capture,
+  a remote-play decoder, frame generation, optical flow - and under that load an NVIDIA video
+  engine timed out (Windows LiveKernelEvent 141, OBS log `nvEncUnlockBitstream failed: 8`)
+  and OBS froze minutes into a multistream. Clips and recordings come out at the stream's
+  bitrate. For high-quality local files use a Record preset. (Until 0.2.1 this was a second
+  HEVC CQ 22 session on GPUs.)
 - **quality** (record presets): HEVC Main 8-bit, CQ 18, preset P5 / quality / TU2, two
   B-frames where the GPU supports them (the installer asks the NVENC probe). x264: CRF 18
   veryfast.
@@ -57,6 +61,8 @@ power cut leaves a playable file. OBS's file splitting is off; turn it on under
 | AMD AMF | `h264_texture_amf` / `h265_texture_amf`, quality | HEVC (or H.264) | `obs-amf-test` reports an AMD encoder |
 | Intel Quick Sync | `obs_qsv11_v2` / `obs_qsv11_hevc`, TU2 | HEVC (or H.264) | `obs-qsv-test` reports an Intel encoder |
 | x264 | `obs_x264`, veryfast, high | shares the stream encoder (light) | nothing else found |
+
+Stream presets record with the stream encoder on every family; the Recording column applies to the Record presets.
 
 Force one with `-Encoder nvenc|amf|qsv|x264`. Re-running the installer with a different
 encoder re-applies the presets for it and keeps your account and hotkeys.
