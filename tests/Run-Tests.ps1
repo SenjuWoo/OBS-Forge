@@ -17,6 +17,7 @@ $Host_ = (Get-Process -Id $PID).Path
 $Work = Join-Path ([System.IO.Path]::GetTempPath()) ("obsforge-tests-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force -Path $Work | Out-Null
 $env:OBSFORGE_BACKUP_ROOT = Join-Path $Work 'backups'
+$env:OBSFORGE_LOG_DIR = Join-Path $Work 'logs'
 # A GPU no family matches, like a CI runner: results must not depend on this PC's GPU.
 $env:OBSFORGE_GPU_NAMES = 'Microsoft Basic Display Adapter'
 
@@ -381,6 +382,47 @@ Test-Case 'uninstall removes only pack files' {
     $Again = Invoke-Script 'Uninstall.ps1' @('-ConfigRoot', $R, '-Force', '-IgnoreRunning')
     AssertEq 0 $Again.Code 'second uninstall exit'
     Assert ($Again.Out -match 'Nothing to remove') 'second uninstall is a no-op'
+}
+
+Test-Case 'packaged (MSIX) process: no AppData writes' {
+    # A shell started by a packaged app (the Claude desktop app is MSIX) gets its AppData writes
+    # redirected to %LOCALAPPDATA%\Packages\<pkg>\LocalCache, where OBS never looks.
+    $env:OBSFORGE_TEST_PACKAGED = '1'
+    $Hidden = Join-Path $env:APPDATA ('OBS-Forge-guard-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    try {
+        $I = Invoke-Script 'Install.ps1' @('-ConfigRoot', $Hidden, '-Preset', '1080p60', '-IgnoreRunning', '-NoProbe')
+        AssertEq 1 $I.Code "install into AppData stops when packaged`n$($I.Out)"
+        Assert ($I.Out -match 'run this from a terminal the Claude desktop app did not start') "one clear line`n$($I.Out)"
+        Assert (-not (Test-Path -LiteralPath $Hidden)) 'install wrote nothing under AppData'
+        $U = Invoke-Script 'Uninstall.ps1' @('-ConfigRoot', $Hidden, '-Force', '-IgnoreRunning')
+        AssertEq 1 $U.Code "uninstall stops when packaged`n$($U.Out)"
+        Assert (-not (Test-Path -LiteralPath $Hidden)) 'uninstall wrote nothing under AppData'
+
+        # Outside AppData (%TEMP% is not redirected) it still installs; the log stays out of AppData.
+        $R = New-Root 'packaged-temp'
+        $I2 = Invoke-Script 'Install.ps1' @('-ConfigRoot', $R, '-Preset', '1080p60', '-IgnoreRunning', '-NoProbe')
+        AssertEq 0 $I2.Code "install outside AppData works when packaged`n$($I2.Out)"
+        $V = Invoke-Script 'Verify.ps1' @('-ConfigRoot', $R)
+        AssertEq 0 $V.Code "verify is read-only and still runs`n$($V.Out)"
+        Assert ($V.Out -match 'warn .*package') "verify warns about the package`n$($V.Out)"
+
+        AssertEq $true (Test-ForgePackaged) 'test switch forces packaged'
+        $SavedLog = $env:OBSFORGE_LOG_DIR; Remove-Item Env:OBSFORGE_LOG_DIR -ErrorAction SilentlyContinue
+        try { AssertEq $false (Test-ForgeAppDataPath (Get-ForgeLogDir)) 'packaged log dir is outside AppData' }
+        finally { if ($SavedLog) { $env:OBSFORGE_LOG_DIR = $SavedLog } }
+    }
+    finally {
+        Remove-Item -LiteralPath $Hidden -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item Env:OBSFORGE_TEST_PACKAGED -ErrorAction SilentlyContinue
+    }
+    AssertEq $true (Test-ForgeAppDataPath (Join-Path $env:APPDATA 'obs-studio')) '%APPDATA%\obs-studio is AppData'
+    AssertEq $true (Test-ForgeAppDataPath (Join-Path $env:LOCALAPPDATA 'OBS-Forge\logs')) '%LOCALAPPDATA% is AppData'
+    AssertEq $false (Test-ForgeAppDataPath (Join-Path ([System.IO.Path]::GetTempPath()) 'x')) '%TEMP% is exempt'
+    AssertEq $false (Test-ForgeAppDataPath (Join-Path $Work 'portable\config\obs-studio')) 'portable root is not AppData'
+    $env:OBSFORGE_TEST_PACKAGED = '0'
+    try { AssertEq $false (Test-ForgePackaged) 'test switch forces unpackaged' }
+    finally { Remove-Item Env:OBSFORGE_TEST_PACKAGED -ErrorAction SilentlyContinue }
+    Assert ((Test-ForgePackaged) -is [bool]) 'real detection returns a bool'
 }
 
 # ---------------------------------------------------------------------------------------

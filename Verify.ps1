@@ -44,6 +44,9 @@ function Prop($Obj, [string]$Name) {
 }
 
 Write-Host "OBS-Forge $(Get-ForgeVersion) verify: $ConfigRoot"
+if (Test-ForgePackaged) {
+    Warn 'this process runs inside an app package (MSIX): it may see AppData files that OBS cannot - run Verify from a terminal the Claude desktop app did not start'
+}
 
 $Obs = Find-ForgeObs $ObsDir
 $ObsVersion = Get-ForgeObsVersion $Obs

@@ -88,6 +88,10 @@ if ($List) {
     exit 0
 }
 
+# Before any write: a packaged (MSIX) parent would hide AppData writes from OBS.
+$Blocked = Get-ForgePackagedBlock @($ConfigRoot)
+if ($Blocked) { Write-Host $Blocked; exit 1 }
+
 # --- choose presets and encoder ---------------------------------------------------------
 if ($Menu) {
     Write-Host ''
@@ -140,7 +144,7 @@ $GetBackupDir = {
     $script:BackupDir
 }
 
-Write-ForgeLog "install start version=$Version config=$ConfigRoot encoder=$Family caps=$($Caps.Source) presets=$(($Selected | ForEach-Object { $_.Id }) -join ',')" (Join-Path $env:LOCALAPPDATA 'OBS-Forge')
+Write-ForgeLog "install start version=$Version config=$ConfigRoot encoder=$Family caps=$($Caps.Source) presets=$(($Selected | ForEach-Object { $_.Id }) -join ',')"
 
 Write-Host ''
 $Results = foreach ($P in $Selected) {
@@ -223,5 +227,5 @@ if ($DoLaunch) {
     }
 }
 
-Write-ForgeLog "install done: $((@($Results) | ForEach-Object { "$($_.Name)=$($_.Action)" }) -join '; ')" (Join-Path $env:LOCALAPPDATA 'OBS-Forge')
+Write-ForgeLog "install done: $((@($Results) | ForEach-Object { "$($_.Name)=$($_.Action)" }) -join '; ')"
 exit 0

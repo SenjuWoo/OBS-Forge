@@ -156,6 +156,15 @@ your account and hotkeys. Force one with `.\Install.ps1 -Encoder amf` (`nvenc`, 
 </details>
 
 <details>
+<summary><b>"Stopped: this process runs inside an app package (MSIX)"</b></summary>
+
+The installer was started from a terminal that belongs to a packaged app (for example the
+Claude desktop app). Windows hides that terminal's AppData writes in the app's private
+folder, so OBS would never see the profiles. Run `Install.cmd` by double-clicking it, or
+from a terminal you opened from the Start menu.
+</details>
+
+<details>
 <summary><b>I want my old settings back</b></summary>
 
 Every change is backed up first, to `backups\` next to the scripts (or

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.2 (2026-12-01)
+
+- **No more invisible installs from packaged apps.** A terminal or agent shell started by an
+  MSIX-packaged app (for example the Claude desktop app) can have its AppData writes redirected
+  into that app's private `%LOCALAPPDATA%\Packages\<app>\LocalCache` folder. Measured on
+  Windows 11: the AppData roots and new folders are redirected, `%TEMP%` is not, and an existing
+  folder depends on the folder. So an install could report success while OBS never saw the
+  profiles, and the installer log did land where nothing else could read it. `Install.ps1` and `Uninstall.ps1` now detect this and stop before writing
+  anything under `%APPDATA%` or `%LOCALAPPDATA%`, with one line telling you to run from a normal
+  terminal. Detection asks Windows for the package and confirms with a probe write, because
+  child shells can lose the package identity yet keep the redirection. A config folder outside
+  AppData (portable OBS) still works, and the log and backups then go to the pack folder.
+- `Verify.ps1` warns when it runs packaged (it could see files OBS cannot).
+- `OBSFORGE_LOG_DIR` sets the log folder.
+
 ## 0.3.1 (2026-12-01)
 
 - Tested with OBS Studio 33.0.3. 33.0.3 changes only the build toolchain and the version

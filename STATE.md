@@ -1,6 +1,19 @@
 # STATE · OBS-Forge
 
-Updated 2026-12-01 · **0.3.1** (last known good: v0.3.1; previous v0.3.0)
+Updated 2026-12-01 · **0.3.2** (last known good: v0.3.2; previous v0.3.1)
+
+**0.3.2.** MSIX redirect guard. Shells started by the Claude desktop app (MSIX
+`Claude_pzs8sxrjxfjjc`) had AppData writes redirected to `%LOCALAPPDATA%\Packages\<pkg>\LocalCache`.
+Measured from a Task Scheduler process (outside the container): probe writes to the
+`%LOCALAPPDATA%` and `%APPDATA%` roots were redirected; `%TEMP%` and the existing
+`%APPDATA%\obs-studio` were not; `GetCurrentPackageFullName` returned 15700 (no package) in the
+redirected shell, so the API alone gives a false "unpackaged". The redirected installer log
+(372 lines since 2026-11-24: test/temp roots plus one real apply, 2026-12-01 13:37 0.3.0 into
+`%APPDATA%\obs-studio`) is kept outside AppData in the private sibling folder
+`OBS-Forge-backups\2026-12-01-msix-localcache`; the LocalCache copy is deleted. The real
+`%APPDATA%\obs-studio` holds the 0.3.0 profiles (markers 13:37:03), so that apply reached OBS and
+nothing needed re-applying. Install/Uninstall stop before any AppData write when packaged
+(API or probe); Verify warns; the log goes to the pack `logs\` when packaged.
 
 **0.3.1.** Tested on OBS 33.0.3 (toolchain-only release: 3 commits, no encoder/config
 source change). `tests/Runtime-Smoke.ps1 -Preset all` against the real OBS 33.0.3 (portable

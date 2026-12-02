@@ -27,6 +27,10 @@ param(
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'lib\OBSForge.psm1') -Force
 
+# Before any write: a packaged (MSIX) parent would hide AppData changes from OBS.
+$Blocked = Get-ForgePackagedBlock @($ConfigRoot)
+if ($Blocked) { Write-Host $Blocked; exit 1 }
+
 if (-not $IgnoreRunning -and (Get-Process -Name obs64 -ErrorAction SilentlyContinue)) {
     throw 'OBS is running. Close it first.'
 }

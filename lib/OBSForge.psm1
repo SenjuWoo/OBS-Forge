@@ -13,7 +13,7 @@ Every OBS key written here was checked against the OBS 33.0.2 source:
   frontend/widgets/OBSBasic_SceneCollections.cpp (global audio device keys)
 #>
 
-$script:PackVersion = '0.3.1'
+$script:PackVersion = '0.3.2'
 $script:PackRoot = Split-Path -Parent $PSScriptRoot
 $script:MarkerName = 'obs-forge.json'
 $script:ProfilePrefix = 'OBS-Forge '
@@ -35,12 +35,85 @@ $script:Families = [ordered]@{
 function Get-ForgeVersion { $script:PackVersion }
 function Get-ForgeFamilies { $script:Families }
 
+# --------------------------------------------------------------------------------------
+# Packaged (MSIX) processes
+# --------------------------------------------------------------------------------------
+# A process started by a packaged app (for example a shell inside the Claude desktop app)
+# can have its AppData writes redirected to %LOCALAPPDATA%\Packages\<pkg>\LocalCache:
+# the writer sees its files, OBS and every other program do not. Measured on Windows 11:
+# the AppData roots and new folders are redirected, %TEMP% is not, and an AppData folder
+# that already existed may or may not be (it depends on the folder), so every AppData
+# write is refused while packaged. GetCurrentPackageFullName alone is not enough: child
+# processes can lose the package identity (APPMODEL_ERROR_NO_PACKAGE = 15700) and keep
+# the redirection, so a probe write settles it.
+
+$script:PackagedMessage = 'Stopped: this process runs inside an app package (MSIX), so Windows would hide its AppData writes from OBS - run this from a terminal the Claude desktop app did not start (Start menu > Terminal, or double-click the .cmd).'
+
+function Test-ForgePackaged {
+    # Test switch: OBSFORGE_TEST_PACKAGED=1 / 0 forces the answer.
+    if ($env:OBSFORGE_TEST_PACKAGED -eq '1') { return $true }
+    if ($env:OBSFORGE_TEST_PACKAGED -eq '0') { return $false }
+    if ($null -ne $script:Packaged) { return $script:Packaged }
+    $script:Packaged = $false
+    if ($env:OS -ne 'Windows_NT' -or -not $env:LOCALAPPDATA) { return $false }
+    try {
+        if (-not ('OBSForge.Native' -as [type])) {
+            Add-Type -Namespace OBSForge -Name Native -MemberDefinition '[DllImport("kernel32.dll")] public static extern int GetCurrentPackageFullName(ref uint length, System.Text.StringBuilder name);'
+        }
+        $Len = [uint32]0
+        if ([OBSForge.Native]::GetCurrentPackageFullName([ref]$Len, $null) -ne 15700) { $script:Packaged = $true; return $true }
+    }
+    catch { }
+    $Packages = Join-Path $env:LOCALAPPDATA 'Packages'
+    if (Test-Path -LiteralPath $Packages) {
+        $Name = '.obsforge-probe-' + [guid]::NewGuid().ToString('N')
+        $Probe = Join-Path $env:LOCALAPPDATA $Name
+        try {
+            [System.IO.File]::WriteAllText($Probe, '')
+            if (Get-ChildItem -Path (Join-Path $Packages "*\LocalCache\Local\$Name") -Force -ErrorAction SilentlyContinue) { $script:Packaged = $true }
+        }
+        catch { }
+        finally { Remove-Item -LiteralPath $Probe -Force -ErrorAction SilentlyContinue }
+    }
+    return $script:Packaged
+}
+
+function Test-ForgeAppDataPath {
+    # True for a path under %APPDATA% or %LOCALAPPDATA%, except %TEMP% (not redirected).
+    param([string]$Path)
+    if (-not $Path) { return $false }
+    $Norm = { param($P) ([System.IO.Path]::GetFullPath($P)).TrimEnd([char]92) + [char]92 }
+    $Full = & $Norm $Path
+    if ($Full.StartsWith((& $Norm ([System.IO.Path]::GetTempPath())), [System.StringComparison]::OrdinalIgnoreCase)) { return $false }
+    foreach ($Base in @($env:APPDATA, $env:LOCALAPPDATA)) {
+        if ($Base -and $Full.StartsWith((& $Norm $Base), [System.StringComparison]::OrdinalIgnoreCase)) { return $true }
+    }
+    return $false
+}
+
+function Get-ForgePackagedBlock {
+    # The one-line refusal when packaged and any target is under AppData; $null otherwise.
+    param([string[]]$Paths)
+    if (-not (Test-ForgePackaged)) { return $null }
+    foreach ($P in $Paths) { if (Test-ForgeAppDataPath $P) { return $script:PackagedMessage } }
+    return $null
+}
+
+function Get-ForgeLogDir {
+    # OBSFORGE_LOG_DIR, else %LOCALAPPDATA%\OBS-Forge\logs; outside AppData when packaged.
+    if ($env:OBSFORGE_LOG_DIR) { return $env:OBSFORGE_LOG_DIR }
+    if (-not (Test-ForgePackaged) -and $env:LOCALAPPDATA) { return (Join-Path $env:LOCALAPPDATA 'OBS-Forge\logs') }
+    $Pack = Join-Path $script:PackRoot 'logs'
+    if (-not (Test-ForgeAppDataPath $Pack)) { return $Pack }
+    return (Join-Path ([System.IO.Path]::GetTempPath()) 'OBS-Forge\logs')
+}
+
 function Write-ForgeLog {
-    # Quiet diagnostic log next to the backups; never fails the caller.
+    # Quiet diagnostic log (Get-ForgeLogDir); never fails the caller. -Root is the pre-0.3.2 form.
     param([string]$Message, [string]$Root)
     try {
-        if (-not $Root) { return }
-        $Dir = Join-Path $Root 'logs'
+        $Dir = if ($Root) { Join-Path $Root 'logs' } else { Get-ForgeLogDir }
+        if ((Test-ForgePackaged) -and (Test-ForgeAppDataPath $Dir)) { return }
         if (-not (Test-Path -LiteralPath $Dir)) { New-Item -ItemType Directory -Force -Path $Dir | Out-Null }
         $Line = '{0:yyyy-MM-dd HH:mm:ss} {1}' -f (Get-Date), $Message
         [System.IO.File]::AppendAllText((Join-Path $Dir 'obs-forge.log'), $Line + "`r`n", $script:Utf8NoBom)
@@ -572,6 +645,8 @@ function New-ForgeBackupDir {
     $Bases = @((Join-Path $script:PackRoot 'backups'), (Join-Path $env:LOCALAPPDATA 'OBS-Forge\backups'))
     # Tests (and anyone who wants backups elsewhere) can point this at another folder.
     if ($env:OBSFORGE_BACKUP_ROOT) { $Bases = @($env:OBSFORGE_BACKUP_ROOT) + $Bases }
+    # Packaged: an AppData backup would be redirected out of sight (see Test-ForgePackaged).
+    if (Test-ForgePackaged) { $Bases = @($Bases | Where-Object { -not (Test-ForgeAppDataPath $_) }) }
     foreach ($Base in $Bases) {
         try {
             $Dir = Join-Path $Base "$Prefix$Stamp"
