@@ -1,20 +1,23 @@
 # STATE · OBS-Forge
 
-**Version 0.4.0** (source, not released yet). Last known good release: v0.3.2. Release
-history: `CHANGELOG.md` and git tags.
+**Version 0.4.0** (released, tag `v0.4.0` = 48dcc62). Release history: `CHANGELOG.md` and
+git tags.
 
 **Goal.** A fresh OBS install that streams or records well in one install step, on any GPU:
 SDR 8-bit Rec.709, presets for Twitch/Kick/Rumble, YouTube, recording and vertical, a ready
 scene collection, with no private scenes, overlays, keys or machine paths.
 
-**Last known good.** v0.3.2: CI `verify` (powershell + pwsh) and CodeQL green on the tagged
-commit; the downloaded release zip installs every preset and verifies PASS into a temp root.
-Runtime-proven in a real OBS 33.0.3 with NVIDIA NVENC (`tests\Runtime-Smoke.ps1 -Preset all`,
-0.3.1): every preset records, the scenes and audio devices load, and OBS logs the encoder
-settings the installer wrote. 0.3.2 and 0.4.0 change no encoder or config output.
+**Last known good.** v0.4.0 (2026-12-15): suite PASS on Windows PowerShell 5.1 and pwsh 7
+locally; CI `verify` (powershell + pwsh) and CodeQL green on 48dcc62; open alerts 0
+(Dependabot, code scanning, secret scanning). The downloaded release zip matches the built
+sha256, installs every preset into a temp root and verifies PASS on both shells; `Verify.ps1`
+against this PC's OBS config (read-only) PASS. Runtime-proven in a real OBS 33.0.3 with NVIDIA
+NVENC (`tests\Runtime-Smoke.ps1 -Preset all`, 0.3.1): every preset records, the scenes and
+audio devices load, and OBS logs the encoder settings the installer wrote. 0.3.2 and 0.4.0
+change no encoder or config output.
 
-**NEXT ACTION.** Release 0.4.0 by `docs/RELEASE.md` (push, CI + CodeQL green, tag, zip).
-Owner: upload `docs/presentation/social-preview.png` as the GitHub social preview (no API).
+**NEXT ACTION.** Open rows in `PLAN.md`. Owner: upload `docs/presentation/social-preview.png`
+as the GitHub social preview (no API).
 
 **Open limits.**
 - AMF and Quick Sync presets are not runtime-proven (no such GPU here); their keys come from
