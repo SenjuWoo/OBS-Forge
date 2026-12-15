@@ -26,7 +26,7 @@ $Include = @(
     'lib', 'presets', 'docs', 'README.md', 'LICENSE'
 )
 $MustHave = @('Install.cmd', 'Install.ps1', 'Verify.ps1', 'Uninstall.ps1', 'lib/OBSForge.psm1', 'presets/presets.psd1', 'README.md', 'LICENSE')
-$MustNot = '^(tests|tools|\.github)/|^(PLAN|STATE|WORKSPACE_OWNERSHIP|CHANGELOG)\.md$|^backups/'
+$MustNot = '^(tests|tools|\.github)/|^(PLAN|STATE|WORKSPACE_OWNERSHIP|CHANGELOG|AGENTS|CLAUDE|QUALITY)\.md$|^docs/RELEASE\.md$|^backups/'
 
 $Sha = (git -C $Root rev-parse $Ref).Trim()
 if ($LASTEXITCODE -ne 0) { throw "git rev-parse $Ref failed" }
@@ -36,8 +36,9 @@ if ($CommitVersion -ne $Version) { Write-Warning "Commit $Sha has version $Commi
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $Zip = Join-Path (Resolve-Path -LiteralPath $OutDir).Path "OBS-Forge-$Version.zip"
 if (Test-Path -LiteralPath $Zip) { Remove-Item -LiteralPath $Zip -Force }
-# README images (docs/presentation) are for the GitHub page, not the download.
-git -C $Root archive --format=zip --prefix="OBS-Forge-$Version/" -o $Zip $Sha -- @Include ':(exclude)docs/presentation'
+# README images (docs/presentation) are for the GitHub page, not the download; neither are
+# the maintainer's release steps.
+git -C $Root archive --format=zip --prefix="OBS-Forge-$Version/" -o $Zip $Sha -- @Include ':(exclude)docs/presentation' ':(exclude)docs/RELEASE.md'
 if ($LASTEXITCODE -ne 0) { throw 'git archive failed' }
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -56,7 +57,11 @@ try {
 }
 finally { $Archive.Dispose() }
 
-$Hash = (Get-FileHash -LiteralPath $Zip -Algorithm SHA256).Hash.ToLowerInvariant()
+# .NET, not Get-FileHash: a 5.1 child of a pwsh parent can lose that cmdlet (inherited PSModulePath).
+$Sha256 = [System.Security.Cryptography.SHA256]::Create()
+$Stream = [System.IO.File]::OpenRead($Zip)
+try { $Hash = ([System.BitConverter]::ToString($Sha256.ComputeHash($Stream)) -replace '-', '').ToLowerInvariant() }
+finally { $Stream.Dispose(); $Sha256.Dispose() }
 Write-Host "commit:  $Sha"
 Write-Host "zip:     $Zip"
 Write-Host "files:   $($Names.Count)"

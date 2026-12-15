@@ -24,13 +24,15 @@ changed yourself; it re-applies the video and encoder settings.
 .EXAMPLE
 .\Install.ps1 -List                    # show presets and the encoder this PC would use
 .EXAMPLE
+.\Install.ps1 -List -Json              # the same as one compact JSON object
+.EXAMPLE
 .\Install.ps1 -ConfigRoot 'D:\Portable\obs-studio\config\obs-studio'
 #>
 [CmdletBinding()]
 param(
     [string]$ConfigRoot = (Join-Path $env:APPDATA 'obs-studio'),
     [string[]]$Preset,
-    [ValidateSet('auto', 'nvenc', 'amf', 'qsv', 'x264')]
+    [ArgumentCompleter({ param($C, $P, $Word) @('auto', 'nvenc', 'amf', 'qsv', 'x264') -like "$Word*" })]
     [string]$Encoder = 'auto',
     [string]$ObsDir,
     [switch]$Menu,
@@ -39,7 +41,10 @@ param(
     [switch]$Force,
     [switch]$Launch,
     [switch]$NoProbe,
-    [switch]$IgnoreRunning
+    [switch]$IgnoreRunning,
+    [switch]$Json,
+    [Parameter(ValueFromRemainingArguments = $true)]
+    [object[]]$Rest
 )
 
 $ErrorActionPreference = 'Stop'
@@ -47,13 +52,57 @@ Import-Module (Join-Path $PSScriptRoot 'lib\OBSForge.psm1') -Force
 $Version = Get-ForgeVersion
 $Families = Get-ForgeFamilies
 
-Write-Host "OBS-Forge $Version"
+# Usage errors exit 2 before anything is probed or written.
+$ListNext = 'powershell -NoProfile -ExecutionPolicy Bypass -File Install.ps1 -List -Json'
+$Usage = $null
+$Unknown = Get-ForgeUnknownArgs $Rest
+if ($Unknown.Count) {
+    $Usage = @("unknown argument(s): $($Unknown -join ' ')", 'see Get-Help .\Install.ps1 for the parameters')
+}
+elseif ($Encoder -notin @('auto', 'nvenc', 'amf', 'qsv', 'x264')) {
+    $Usage = @("unknown encoder '$Encoder'", 'use -Encoder auto, nvenc, amf, qsv or x264')
+}
+elseif ($Json -and -not $List) {
+    $Usage = @('-Json goes with -List (the install itself prints text; its exit code is the result)', 'run Install.ps1 -List -Json to read the presets, then install without -Json')
+}
+elseif ($Preset) {
+    try { [void](Get-ForgePreset $Preset) }
+    catch { $Usage = @($_.Exception.Message, 'pick preset ids from Install.ps1 -List -Json') }
+}
+if ($Usage) {
+    Write-ForgeUsageError -Json:$Json -Message $Usage[0] -Fix $Usage[1] -Next $ListNext
+    exit 2
+}
+
+if (-not $Json) { Write-Host "OBS-Forge $Version" }
 
 # --- what is on this PC -----------------------------------------------------------------
 $Obs = Find-ForgeObs $ObsDir
 $ObsVersion = Get-ForgeObsVersion $Obs
 $Caps = Get-ForgeCaps -ObsDir $Obs -NoProbe:$NoProbe
 $Detected = Select-ForgeEncoder $Caps
+
+$OldObs = $null
+if ($ObsVersion -and $ObsVersion -lt [version]'31.0') {
+    $OldObs = "OBS $ObsVersion is older than 31: its NVENC encoder ids differ and HEVC streaming is missing. Update OBS (33+ is tested)."
+}
+$AllPresets = Get-ForgePreset
+
+if ($List -and $Json) {
+    # Agents pick presets from this; same facts as the text listing, nothing written.
+    $ObsText = $null
+    if ($ObsVersion) { $ObsText = "$ObsVersion" }
+    $Doc = [ordered]@{
+        version = $Version; obs = $ObsText; obsDir = $Obs; gpus = @($Caps.Gpus); probe = $Caps.Source
+        encoder = $Detected; encoders = @('auto') + @($Families.Keys); warning = $OldObs
+        presets = @($AllPresets | ForEach-Object {
+                [ordered]@{ id = $_.Id; name = $_.Name; group = $_.Group; for = $_.For; recommended = [bool]$_.Recommended
+                    width = $_.Width; height = $_.Height; fps = $_.Fps; streamCodec = $_.StreamCodec; streamKbps = $_.StreamKbps; record = $_.Record; collection = $_.Collection }
+            })
+    }
+    [Console]::Out.WriteLine(($Doc | ConvertTo-Json -Compress -Depth 4))
+    exit 0
+}
 
 if ($Obs) { Write-Host "OBS:    $ObsVersion ($Obs)" }
 else { Write-Host 'OBS:    not found (portable OBS or not installed yet - profiles are written anyway)' }
@@ -62,9 +111,7 @@ if (-not $GpuText) { $GpuText = 'unknown' }
 $ProbeText = @{ 'obs-probe' = "OBS encoder probe"; 'gpu-name' = 'GPU name (OBS not found)'; 'none' = 'nothing detected' }[$Caps.Source]
 Write-Host "GPU:    $GpuText"
 Write-Host "Best:   $($Families[$Detected].Label) (from $ProbeText)"
-if ($ObsVersion -and $ObsVersion -lt [version]'31.0') {
-    Write-Warning "OBS $ObsVersion is older than 31: its NVENC encoder ids differ and HEVC streaming is missing. Update OBS (33+ is tested)."
-}
+if ($OldObs) { Write-Warning $OldObs }
 
 function Show-PresetTable {
     param($All)
@@ -79,8 +126,6 @@ function Show-PresetTable {
     }
     Write-Host ''
 }
-
-$AllPresets = Get-ForgePreset
 
 if ($List) {
     Show-PresetTable $AllPresets
@@ -177,8 +222,8 @@ if (-not $SkipScenes) {
             $Backup = & $GetBackupDir
             Copy-Item -LiteralPath $Dest -Destination (Join-Path $Backup "$C.json") -Force
         }
-        $Json = New-ForgeCollection $C $Size.Width $Size.Height
-        [System.IO.File]::WriteAllText($Dest, $Json, (New-Object System.Text.UTF8Encoding($false)))
+        $CollectionJson = New-ForgeCollection $C $Size.Width $Size.Height
+        [System.IO.File]::WriteAllText($Dest, $CollectionJson,(New-Object System.Text.UTF8Encoding($false)))
         Write-Host "scenes:    $C ($($Size.Width)x$($Size.Height): Starting Soon, Live with Game Capture, BRB, Ending, Desktop Audio, Mic/Aux)"
     }
 }

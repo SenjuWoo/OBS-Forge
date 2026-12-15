@@ -13,7 +13,7 @@ Every OBS key written here was checked against the OBS 33.0.2 source:
   frontend/widgets/OBSBasic_SceneCollections.cpp (global audio device keys)
 #>
 
-$script:PackVersion = '0.3.2'
+$script:PackVersion = '0.4.0'
 $script:PackRoot = Split-Path -Parent $PSScriptRoot
 $script:MarkerName = 'obs-forge.json'
 $script:ProfilePrefix = 'OBS-Forge '
@@ -35,6 +35,26 @@ $script:Families = [ordered]@{
 function Get-ForgeVersion { $script:PackVersion }
 function Get-ForgeFamilies { $script:Families }
 
+function Write-ForgeUsageError {
+    <# A usage error, said once. -Json: one compact envelope on stdout, nothing on stderr.
+       Otherwise the three lines go to stderr. The caller exits 2. #>
+    param([string]$Message, [string]$Fix, [string]$Next, [switch]$Json)
+    if ($Json) {
+        $Env = [ordered]@{ ok = $false; error = $Message; fix = $Fix; next = $Next }
+        [Console]::Out.WriteLine(($Env | ConvertTo-Json -Compress))
+        return
+    }
+    [Console]::Error.WriteLine("error: $Message")
+    [Console]::Error.WriteLine("fix:   $Fix")
+    [Console]::Error.WriteLine("next:  $Next")
+}
+
+function Get-ForgeUnknownArgs {
+    <# Arguments PowerShell could not bind (collected by ValueFromRemainingArguments). #>
+    param([object[]]$Rest)
+    return @($Rest | Where-Object { $null -ne $_ -and "$_" -ne '' })
+}
+
 # --------------------------------------------------------------------------------------
 # Packaged (MSIX) processes
 # --------------------------------------------------------------------------------------
@@ -47,7 +67,7 @@ function Get-ForgeFamilies { $script:Families }
 # processes can lose the package identity (APPMODEL_ERROR_NO_PACKAGE = 15700) and keep
 # the redirection, so a probe write settles it.
 
-$script:PackagedMessage = 'Stopped: this process runs inside an app package (MSIX), so Windows would hide its AppData writes from OBS - run this from a terminal the Claude desktop app did not start (Start menu > Terminal, or double-click the .cmd).'
+$script:PackagedMessage = 'Stopped: this process runs inside an app package (MSIX), so Windows would hide its AppData writes from OBS - run this from a normal terminal, not one started by a packaged (MSIX) app such as an AI desktop app (Start menu > Terminal, or double-click the .cmd).'
 
 function Test-ForgePackaged {
     # Test switch: OBSFORGE_TEST_PACKAGED=1 / 0 forces the answer.

@@ -14,6 +14,9 @@ first; it can contain your stream key (service.json), so keep that folder privat
 .\Uninstall.ps1 -Force                 # no prompt
 .EXAMPLE
 .\Uninstall.ps1 -Preset 720p30 -KeepScenes
+
+Without -Force it asks first; with no terminal to ask on (redirected input or -NonInteractive)
+it removes nothing and exits 2. Unknown arguments or presets also exit 2.
 #>
 [CmdletBinding()]
 param(
@@ -21,11 +24,24 @@ param(
     [string[]]$Preset,
     [switch]$KeepScenes,
     [switch]$Force,
-    [switch]$IgnoreRunning
+    [switch]$IgnoreRunning,
+    [Parameter(ValueFromRemainingArguments = $true)]
+    [object[]]$Rest
 )
 
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'lib\OBSForge.psm1') -Force
+
+$Next = 'powershell -NoProfile -ExecutionPolicy Bypass -File Uninstall.ps1 -Force'
+$Unknown = Get-ForgeUnknownArgs $Rest
+if ($Unknown.Count) {
+    Write-ForgeUsageError -Message "unknown argument(s): $($Unknown -join ' ')" -Fix 'Uninstall.ps1 takes -ConfigRoot <dir>, -Preset <ids>, -KeepScenes, -Force and -IgnoreRunning' -Next $Next
+    exit 2
+}
+if ($Preset) {
+    try { [void](Get-ForgePreset $Preset) }
+    catch { Write-ForgeUsageError -Message $_.Exception.Message -Fix 'pick preset ids from Install.ps1 -List -Json' -Next $Next; exit 2 }
+}
 
 # Before any write: a packaged (MSIX) parent would hide AppData changes from OBS.
 $Blocked = Get-ForgePackagedBlock @($ConfigRoot)
@@ -60,6 +76,12 @@ if ($Targets.Count -eq 0) {
 Write-Host 'This removes:'
 $Targets | ForEach-Object { Write-Host "  $_" }
 if (-not $Force) {
+    $NonInteractive = [Console]::IsInputRedirected -or
+        (@([Environment]::GetCommandLineArgs()) -match '^-noni(nteractive)?$').Count -gt 0
+    if ($NonInteractive) {
+        Write-ForgeUsageError -Message 'nothing removed: no terminal to confirm on' -Fix 'add -Force to remove without asking' -Next $Next
+        exit 2
+    }
     $Answer = Read-Host 'Continue? (y/N)'
     if ($Answer -notmatch '^(y|yes)$') { Write-Host 'Cancelled.'; exit 0 }
 }

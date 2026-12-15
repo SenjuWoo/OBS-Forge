@@ -48,6 +48,20 @@ function Invoke-Script([string]$Script, [string[]]$Arguments) {
     $Out = & $Host_ @Args_ 2>&1 | Out-String
     return @{ Code = $LASTEXITCODE; Out = $Out }
 }
+function Invoke-ScriptSplit([string]$Script, [string[]]$Arguments) {
+    # Like Invoke-Script, but stdout and stderr apart (the -Json contract keeps stderr empty).
+    $Args_ = @('-NoProfile', '-NonInteractive')
+    if ($Host_ -match 'powershell\.exe$') { $Args_ += @('-ExecutionPolicy', 'Bypass') }
+    $Args_ += @('-File', (Join-Path $Root $Script)) + $Arguments
+    $ErrFile = Join-Path $Work ('stderr-' + [guid]::NewGuid().ToString('N') + '.txt')
+    # 5.1 turns native stderr into error records; 'Stop' would throw on the first line.
+    $ErrorActionPreference = 'Continue'
+    $Out = & $Host_ @Args_ 2> $ErrFile | Out-String
+    $Code = $LASTEXITCODE
+    $Err = ''
+    if (Test-Path -LiteralPath $ErrFile) { $Err = [System.IO.File]::ReadAllText($ErrFile); Remove-Item -LiteralPath $ErrFile -Force }
+    return @{ Code = $Code; Out = $Out.Trim(); Err = $Err.Trim(); Bytes = [System.Text.Encoding]::UTF8.GetByteCount($Out) }
+}
 function Read-Json([string]$Path) { Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json }
 function Read-Ini([string]$Path) { ConvertFrom-ForgeIniText ([System.IO.File]::ReadAllText($Path)) }
 function Norm([string]$T) { return ($T.TrimStart([char]0xFEFF) -replace "`r`n", "`n").TrimEnd() }
@@ -385,14 +399,15 @@ Test-Case 'uninstall removes only pack files' {
 }
 
 Test-Case 'packaged (MSIX) process: no AppData writes' {
-    # A shell started by a packaged app (the Claude desktop app is MSIX) gets its AppData writes
+    # A shell started by a packaged (MSIX) app, such as an AI desktop app, gets its AppData writes
     # redirected to %LOCALAPPDATA%\Packages\<pkg>\LocalCache, where OBS never looks.
     $env:OBSFORGE_TEST_PACKAGED = '1'
     $Hidden = Join-Path $env:APPDATA ('OBS-Forge-guard-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
     try {
         $I = Invoke-Script 'Install.ps1' @('-ConfigRoot', $Hidden, '-Preset', '1080p60', '-IgnoreRunning', '-NoProbe')
         AssertEq 1 $I.Code "install into AppData stops when packaged`n$($I.Out)"
-        Assert ($I.Out -match 'run this from a terminal the Claude desktop app did not start') "one clear line`n$($I.Out)"
+        Assert ($I.Out -match 'run this from a normal terminal, not one started by a packaged \(MSIX\) app') "one clear line`n$($I.Out)"
+        Assert ($I.Out -notmatch 'Claude') 'the message names no single vendor app'
         Assert (-not (Test-Path -LiteralPath $Hidden)) 'install wrote nothing under AppData'
         $U = Invoke-Script 'Uninstall.ps1' @('-ConfigRoot', $Hidden, '-Force', '-IgnoreRunning')
         AssertEq 1 $U.Code "uninstall stops when packaged`n$($U.Out)"
@@ -423,6 +438,174 @@ Test-Case 'packaged (MSIX) process: no AppData writes' {
     try { AssertEq $false (Test-ForgePackaged) 'test switch forces unpackaged' }
     finally { Remove-Item Env:OBSFORGE_TEST_PACKAGED -ErrorAction SilentlyContinue }
     Assert ((Test-ForgePackaged) -is [bool]) 'real detection returns a bool'
+}
+
+Test-Case 'agent contract: -Json, usage errors (exit 2), byte ceilings' {
+    $Ceiling = 8192
+    $R = New-Root 'json-all'
+    [void](Invoke-Script 'Install.ps1' @('-ConfigRoot', $R, '-NoProbe', '-Encoder', 'nvenc', '-Preset', 'all', '-IgnoreRunning'))
+
+    # Verify -Json: one compact object, verdict = exit code, nothing on stderr, bounded.
+    $V = Invoke-ScriptSplit 'Verify.ps1' @('-ConfigRoot', $R, '-NoProbe', '-Json')
+    AssertEq 0 $V.Code "verify -Json exit`n$($V.Out)"
+    AssertEq '' $V.Err 'verify -Json: stderr empty'
+    $J = $V.Out | ConvertFrom-Json
+    AssertEq 'PASS' $J.verdict 'verdict PASS'
+    AssertEq 0 $J.fail 'fail count 0'
+    AssertEq (Get-ForgeVersion) $J.version 'version in the verdict'
+    Assert (@($J.checks).Count -ge 9) 'one or more checks per profile'
+    Assert (@($J.checks | Where-Object { $_.level -notin @('ok', 'warn', 'fail', 'note') }).Count -eq 0) 'levels are ok/warn/fail/note'
+    Assert (@(($V.Out -split "`n")).Count -eq 1) 'compact: one line'
+    Assert ($V.Bytes -lt $Ceiling) "verify -Json with every preset under $Ceiling bytes ($($V.Bytes))"
+    $T = Invoke-ScriptSplit 'Verify.ps1' @('-ConfigRoot', $R, '-NoProbe')
+    Assert ($T.Bytes -lt $Ceiling) "verify text with every preset under $Ceiling bytes ($($T.Bytes))"
+
+    # A drift shows as a fail entry and exit 1.
+    $Ini = Join-Path $R 'basic\profiles\OBS-Forge 1080p60\basic.ini'
+    [System.IO.File]::WriteAllText($Ini, ([System.IO.File]::ReadAllText($Ini) -replace 'ColorFormat=NV12', 'ColorFormat=P010'))
+    $V = Invoke-ScriptSplit 'Verify.ps1' @('-ConfigRoot', $R, '-NoProbe', '-Json')
+    AssertEq 1 $V.Code 'verify -Json drift exit 1'
+    $J = $V.Out | ConvertFrom-Json
+    AssertEq 'FAIL' $J.verdict 'verdict FAIL'
+    AssertEq 1 $J.fail 'one fail'
+    $Bad = @($J.checks | Where-Object { $_.level -eq 'fail' })
+    Assert ($Bad.Count -eq 1 -and $Bad[0].check -eq 'colour' -and $Bad[0].message -match 'P010') "fail entry names the colour drift`n$($V.Out)"
+
+    # A configured path that does not exist is named.
+    $V = Invoke-ScriptSplit 'Verify.ps1' @('-ConfigRoot', (Join-Path $Work 'no-such-root'), '-NoProbe', '-Json')
+    AssertEq 1 $V.Code 'missing config root fails'
+    Assert ($V.Out -match 'does not exist') 'missing config root named'
+
+    # Usage errors: one envelope on stdout, stderr empty, exit 2, a runnable next command.
+    $Cases = @(
+        @{ S = 'Verify.ps1'; A = @('-Json', '-Bogus'); Next = 'Verify\.ps1 -Json$' },
+        @{ S = 'Install.ps1'; A = @('-List', '-Json', '-Bogus', 'x'); Next = 'Install\.ps1 -List -Json$' },
+        @{ S = 'Install.ps1'; A = @('-List', '-Json', '-Encoder', 'foo'); Next = 'Install\.ps1 -List -Json$' },
+        @{ S = 'Install.ps1'; A = @('-List', '-Json', '-Preset', 'nope'); Next = 'Install\.ps1 -List -Json$' },
+        @{ S = 'Install.ps1'; A = @('-Json', '-ConfigRoot', (Join-Path $Work 'json-no-list')); Next = 'Install\.ps1 -List -Json$' }
+    )
+    foreach ($C in $Cases) {
+        $U = Invoke-ScriptSplit $C.S $C.A
+        $Label = "$($C.S) $($C.A -join ' ')"
+        AssertEq 2 $U.Code "$Label exit 2`n$($U.Out)`n$($U.Err)"
+        AssertEq '' $U.Err "$Label stderr empty"
+        $E = $null
+        try { $E = $U.Out | ConvertFrom-Json } catch { }
+        Assert ($null -ne $E -and $E.ok -eq $false -and $E.error -and $E.fix) "$Label envelope has error and fix`n$($U.Out)"
+        Assert ($E -and $E.next -match $C.Next) "$Label next names the command`n$($U.Out)"
+    }
+    Assert (-not (Test-Path -LiteralPath (Join-Path $Work 'json-no-list'))) 'a usage error writes nothing'
+
+    # Without -Json a usage error is text on stderr, still exit 2, still writes nothing.
+    $NoWrite = Join-Path $Work 'usage-text'
+    $U = Invoke-ScriptSplit 'Install.ps1' @('-ConfigRoot', $NoWrite, '-Encoder', 'foo', '-IgnoreRunning')
+    AssertEq 2 $U.Code 'bad encoder exit 2'
+    Assert ($U.Err -match "unknown encoder 'foo'") "bad encoder on stderr`n$($U.Err)"
+    Assert (-not (Test-Path -LiteralPath $NoWrite)) 'bad encoder writes nothing'
+
+    # Install -List -Json: every preset, bounded; the text listing too.
+    $L = Invoke-ScriptSplit 'Install.ps1' @('-List', '-Json', '-NoProbe')
+    AssertEq 0 $L.Code "list -Json exit`n$($L.Err)"
+    AssertEq '' $L.Err 'list -Json: stderr empty'
+    $LJ = $L.Out | ConvertFrom-Json
+    AssertEq (@(Get-ForgePreset).Count) (@($LJ.presets).Count) 'list -Json has every preset'
+    Assert ($LJ.encoder -in @('nvenc', 'amf', 'qsv', 'x264')) 'list -Json names the detected encoder'
+    Assert ($L.Bytes -lt $Ceiling) "list -Json under $Ceiling bytes ($($L.Bytes))"
+    $LT = Invoke-ScriptSplit 'Install.ps1' @('-List', '-NoProbe')
+    Assert ($LT.Bytes -lt $Ceiling) "list text under $Ceiling bytes ($($LT.Bytes))"
+
+    # Uninstall never waits on a prompt nobody can answer.
+    $U = Invoke-ScriptSplit 'Uninstall.ps1' @('-ConfigRoot', $R, '-IgnoreRunning')
+    AssertEq 2 $U.Code "uninstall without -Force, non-interactive: exit 2`n$($U.Out)"
+    Assert ($U.Err -match '-Force') 'says to add -Force'
+    AssertEq (@(Get-ForgePreset).Count) (@(Get-ForgeInstalledProfile $R).Count) 'nothing removed'
+    $U = Invoke-ScriptSplit 'Uninstall.ps1' @('-ConfigRoot', $R, '-Preset', 'nope', '-Force', '-IgnoreRunning')
+    AssertEq 2 $U.Code 'uninstall unknown preset exit 2'
+
+    # Help starts nothing.
+    foreach ($S in 'Install.ps1', 'Verify.ps1', 'Uninstall.ps1') {
+        $H = Invoke-ScriptSplit $S @('-?')
+        AssertEq 0 $H.Code "$S -? exit 0"
+        Assert ($H.Out -notmatch 'OBS-Forge \d') "$S -? runs nothing"
+        Assert ([bool](Get-Help (Join-Path $Root $S)).Synopsis) "$S has comment help"
+    }
+}
+
+Test-Case 'agent docs: AGENTS.md is the one home and its commands exist' {
+    $Agents = Join-Path $Root 'AGENTS.md'
+    Assert (Test-Path -LiteralPath $Agents) 'AGENTS.md exists'
+    Assert ((Get-Item -LiteralPath $Agents).Length -lt 6144) 'AGENTS.md under 6 KB'
+    AssertEq '@AGENTS.md' ([System.IO.File]::ReadAllText((Join-Path $Root 'CLAUDE.md')).Trim()) 'CLAUDE.md is the one line @AGENTS.md'
+    Assert (-not (Test-Path -LiteralPath (Join-Path $Root 'ROADMAP.md'))) 'no ROADMAP.md'
+    Assert (Test-Path -LiteralPath (Join-Path $Root 'docs\RELEASE.md')) 'docs/RELEASE.md exists'
+    $Text = [System.IO.File]::ReadAllText($Agents)
+    $Params = @{}
+    foreach ($S in 'Install.ps1', 'Verify.ps1', 'Uninstall.ps1') {
+        $Params[$S] = @((Get-Command (Join-Path $Root $S)).Parameters.Keys)
+    }
+    $Seen = 0
+    foreach ($Span in [regex]::Matches($Text, '`([^`]+)`')) {
+        $Cmd = $Span.Groups[1].Value
+        $M = [regex]::Match($Cmd, '(Install|Verify|Uninstall)\.ps1(.*)$')
+        if (-not $M.Success) { continue }
+        $S = "$($M.Groups[1].Value).ps1"
+        foreach ($Flag in [regex]::Matches($M.Groups[2].Value, '(?<![\w-])-([A-Za-z]+)')) {
+            $Seen++
+            Assert ($Params[$S] -contains $Flag.Groups[1].Value) "AGENTS.md: $S has -$($Flag.Groups[1].Value) ($Cmd)"
+        }
+    }
+    Assert ($Seen -ge 8) "AGENTS.md names the flags agents use ($Seen checked)"
+    foreach ($F in [regex]::Matches($Text, '`((?:tests|tools|docs|lib|presets)/[\w./-]+)`')) {
+        Assert (Test-Path -LiteralPath (Join-Path $Root $F.Groups[1].Value)) "AGENTS.md names a real file: $($F.Groups[1].Value)"
+    }
+}
+
+Test-Case 'public text names no machine, user or private path' {
+    # Tracked text must not carry this PC's user name, home path, drive layout or an MSIX
+    # package family id. The patterns come from the environment, so this file leaks nothing.
+    $Files = @()
+    $Git = Get-Command git -ErrorAction SilentlyContinue
+    if ($Git) { $Files = @(git -C $Root ls-files 2>$null) }
+    if (-not $Files.Count) { $Files = @(Get-ChildItem -LiteralPath $Root -Recurse -File | Where-Object { $_.FullName -notmatch '\\(\.git|backups|dist|logs)\\' } | ForEach-Object { $_.FullName.Substring($Root.Length + 1) }) }
+    $Files = @($Files | Where-Object { $_ -notmatch '\.(png|jpg|ico|zip)$' })
+    Assert ($Files.Count -ge 20) "tracked files found ($($Files.Count))"
+    $Bad = New-Object System.Collections.ArrayList
+    foreach ($B in @($env:USERPROFILE, (Split-Path -Parent $Root))) {
+        if ($B -and $B.Length -ge 6) { [void]$Bad.Add([regex]::Escape($B)) }
+    }
+    if ($env:USERNAME -and $env:USERNAME.Length -ge 4 -and $env:USERNAME -notmatch '^(runner|runneradmin|user|admin|administrator)$') {
+        [void]$Bad.Add('\b' + [regex]::Escape($env:USERNAME) + '\b')
+    }
+    [void]$Bad.Add('(?-i)\b[A-Za-z][\w.]*_(?=[a-z]*\d)[a-z0-9]{13}\b')   # MSIX package family name
+    [void]$Bad.Add('[A-Za-z]:\\Users\\(?![<%$])\w')                # a real home folder
+    $Hits = @()
+    foreach ($F in $Files) {
+        $P = Join-Path $Root $F
+        if (-not (Test-Path -LiteralPath $P)) { continue }
+        $T = [System.IO.File]::ReadAllText($P)
+        foreach ($Pat in $Bad) { if ($T -match $Pat) { $Hits += "$F ~ $($Matches[0])" } }
+    }
+    Assert ($Hits.Count -eq 0) "private text in tracked files:`n$($Hits -join "`n")"
+}
+
+Test-Case 'release zip holds runtime files only' {
+    $Out = Join-Path $Work 'dist'
+    $B = Invoke-Script 'tools\Build-Release.ps1' @('-OutDir', $Out)
+    AssertEq 0 $B.Code "Build-Release exit`n$($B.Out)"
+    $Zip = @(Get-ChildItem -LiteralPath $Out -Filter 'OBS-Forge-*.zip')
+    AssertEq 1 $Zip.Count 'one zip'
+    if ($Zip.Count -eq 1) {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $A = [System.IO.Compression.ZipFile]::OpenRead($Zip[0].FullName)
+        try { $Names = @($A.Entries | ForEach-Object { $_.FullName -replace '^[^/]+/', '' }) }
+        finally { $A.Dispose() }
+        foreach ($Not in 'AGENTS.md', 'CLAUDE.md', 'QUALITY.md', 'STATE.md', 'PLAN.md', 'docs/RELEASE.md') {
+            Assert ($Names -notcontains $Not) "zip has no $Not"
+        }
+        foreach ($Need in 'Install.ps1', 'Verify.ps1', 'Uninstall.ps1', 'lib/OBSForge.psm1', 'presets/presets.psd1', 'docs/SETTINGS.md') {
+            Assert ($Names -contains $Need) "zip has $Need"
+        }
+    }
 }
 
 # ---------------------------------------------------------------------------------------

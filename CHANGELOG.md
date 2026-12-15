@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.4.0 (2026-12-15)
+
+- **Machine-readable doctor and listing.** `Verify.ps1 -Json` prints one compact JSON object
+  (`version`, `configRoot`, `obs`, `verdict`, `fail`, `warn`, `checks` with level ok / warn /
+  fail / note); `Install.ps1 -List -Json` prints the presets, the detected encoder and the OBS
+  version. Exit codes are unchanged (0 PASS, 1 FAIL).
+- **Usage errors exit 2.** An unknown argument, encoder or preset now stops before anything is
+  probed or written, with exit 2 (was a PowerShell error, exit 1). With `-Json` it is one JSON
+  object on stdout (`error`, `fix`, `next`) and nothing on stderr. `-Encoder` keeps tab
+  completion.
+- **`Uninstall.ps1` never waits on a prompt nobody can answer.** Without `-Force` and without a
+  terminal (redirected input or `-NonInteractive`) it removes nothing and exits 2.
+- `Verify.ps1` names a `-ConfigRoot` or `-ObsDir` that does not exist.
+- The packaged-app (MSIX) stop and warning say "a packaged (MSIX) app such as an AI desktop
+  app" instead of naming one vendor's app.
+- `tools\Build-Release.ps1` hashes with .NET (a Windows PowerShell child of PowerShell 7 can
+  lose `Get-FileHash`) and keeps the maintainer docs (`AGENTS.md`, `CLAUDE.md`, `QUALITY.md`,
+  `docs/RELEASE.md`) out of the zip.
+- Agent contract in `AGENTS.md`; release steps in `docs/RELEASE.md`. Tests cover the JSON
+  output, the usage errors, the 8 KB output ceiling, the agent docs, the release zip contents
+  and a public-text guard.
+
 ## 0.3.2 (2026-12-01)
 
 - **No more invisible installs from packaged apps.** A terminal or agent shell started by an

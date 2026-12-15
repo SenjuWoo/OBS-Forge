@@ -158,8 +158,8 @@ your account and hotkeys. Force one with `.\Install.ps1 -Encoder amf` (`nvenc`, 
 <details>
 <summary><b>"Stopped: this process runs inside an app package (MSIX)"</b></summary>
 
-The installer was started from a terminal that belongs to a packaged app (for example the
-Claude desktop app). Windows hides that terminal's AppData writes in the app's private
+The installer was started from a terminal that belongs to a packaged (MSIX) app, such as an
+AI desktop app. Windows hides that terminal's AppData writes in the app's private
 folder, so OBS would never see the profiles. Run `Install.cmd` by double-clicking it, or
 from a terminal you opened from the Start menu.
 </details>
@@ -184,7 +184,12 @@ them private.
 .\Install.ps1 -Launch                           # open OBS on the first preset afterwards
 .\Install.ps1 -ConfigRoot 'D:\OBS\config\obs-studio'   # portable OBS
 .\Uninstall.ps1 -Preset 720p30 -KeepScenes      # remove one profile only
+.\Install.ps1 -List -Json                       # presets + encoder as JSON (for scripts)
+.\Verify.ps1 -Json                              # the doctor's verdict as JSON
 ```
+
+Exit codes: 0 ok, 1 a check failed or the install stopped, 2 a mistyped command (unknown
+argument, encoder or preset). Scripts and AI agents: see [AGENTS.md](https://github.com/SenjuWoo/OBS-Forge/blob/main/AGENTS.md).
 
 From a plain PowerShell window, prefix each command with
 `powershell -ExecutionPolicy Bypass -File`. The `.cmd` launchers do that for you.
