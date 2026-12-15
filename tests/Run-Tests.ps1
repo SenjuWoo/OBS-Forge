@@ -283,6 +283,17 @@ Test-Case 'all presets install with x264 and verify' {
     Assert ($L.Out -match 'youtube-1440p60') 'list shows presets'
 }
 
+Test-Case 'all presets install with AMF and Quick Sync and verify' {
+    foreach ($Fam in 'amf', 'qsv') {
+        $R = New-Root "all-$Fam"
+        $I = Invoke-Script 'Install.ps1' @('-ConfigRoot', $R, '-NoProbe', '-Encoder', $Fam, '-Preset', 'all', '-IgnoreRunning')
+        AssertEq 0 $I.Code "$Fam install all exit`n$($I.Out)"
+        $V = Invoke-Script 'Verify.ps1' @('-ConfigRoot', $R, '-NoProbe')
+        AssertEq 0 $V.Code "$Fam verify all exit`n$($V.Out)"
+        Assert ($V.Out -notmatch 'FAIL') "$Fam verify has no FAIL`n$($V.Out)"
+    }
+}
+
 Test-Case 'verify catches drift without crashing' {
     $R = New-Root 'drift'
     [void](Invoke-Script 'Install.ps1' @('-ConfigRoot', $R, '-NoProbe', '-Encoder', 'nvenc', '-Preset', '1080p60,1080p30,record-1080p60', '-IgnoreRunning'))
