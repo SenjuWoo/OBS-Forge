@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "owner": "obs-forge",
+  "upstreams": [
+    {
+      "id": "obs-studio",
+      "kind": "github-release",
+      "source": "obsproject/obs-studio",
+      "tested": "33.0.3",
+      "adopt": "docs/SETTINGS.md",
+      "note": "Every preset re-run in OBS 33.0.3; keys checked against the 33.0.2 source; 33.1 is not re-proven yet (PLAN.md R1)."
+    },
+    {
+      "id": "microsoft-edge",
+      "kind": "manual",
+      "source": "Microsoft Edge (headless, used by tools/Render-Presentation.ps1)",
+      "tested": "unpinned",
+      "adopt": "tools/Render-Presentation.ps1",
+      "note": "Maintainer-only README image rendering; no version is documented."
+    }
+  ]
+}
