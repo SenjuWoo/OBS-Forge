@@ -5,7 +5,7 @@ tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
 Version: 0.4.0
-Commit: 48dcc62
+Commit: 312ad6348746
 Date: 2026-12-15
 Assessor: claude-opus-5-5, release pass; scores from the gate runs, CI and release checks below, plus the recorded 0.3.1 runtime smoke
 Verdict: usable-with-gaps
