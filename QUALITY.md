@@ -7,7 +7,7 @@ every release or any change that touches what is scored here.
 Version: 0.5.0
 Commit: ca17bb3242f0
 Date: 2026-12-22
-Assessor: claude-opus-5-6; scores from the gate on both shells, the OBS 33.0.3 source and the recorded 0.3.1 runtime smoke and 0.4.0 release checks
+Assessor: owner session; scores from the gate on both shells, the OBS 33.0.3 source and the recorded 0.3.1 runtime smoke and 0.4.0 release checks
 Verdict: usable-with-gaps
 Bar: OBS's own Auto-Configuration Wizard on a fresh install, and the public streamer preset packs (StreamElements / OBS.Live style setups)
 
