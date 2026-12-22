@@ -1,6 +1,6 @@
 # STATE · OBS-Forge
 
-**Version 0.4.0** (released, tag `v0.4.0` = 48dcc62). Release history: `CHANGELOG.md` and
+**Version 0.5.0** committed, not released. Latest release: 0.4.0 (tag `v0.4.0` = 48dcc62). Release history: `CHANGELOG.md` and
 git tags.
 
 **Goal.** A fresh OBS install that streams or records well in one install step, on any GPU:
@@ -14,9 +14,10 @@ sha256, installs every preset into a temp root and verifies PASS on both shells;
 against this PC's OBS config (read-only) PASS. Runtime-proven in a real OBS 33.0.3 with NVIDIA
 NVENC (`tests\Runtime-Smoke.ps1 -Preset all`, 0.3.1): every preset records, the scenes and
 audio devices load, and OBS logs the encoder settings the installer wrote. 0.3.2 and 0.4.0
-change no encoder or config output.
+change no encoder or config output; 0.5.0 changes one stream key (`multipass` = `qres`) that has
+not run in a real OBS yet (PLAN N1).
 
-**NEXT ACTION.** Open rows in `PLAN.md`. Owner: upload `docs/presentation/social-preview.png`
+**NEXT ACTION.** PLAN N1 with OBS closed, then release 0.5.0 (`docs/RELEASE.md`). Owner: upload `docs/presentation/social-preview.png`
 as the GitHub social preview (no API).
 
 **Open limits.**

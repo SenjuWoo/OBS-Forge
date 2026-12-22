@@ -13,7 +13,7 @@ Every OBS key written here was checked against the OBS 33.0.2 source:
   frontend/widgets/OBSBasic_SceneCollections.cpp (global audio device keys)
 #>
 
-$script:PackVersion = '0.4.0'
+$script:PackVersion = '0.5.0'
 $script:PackRoot = Split-Path -Parent $PSScriptRoot
 $script:MarkerName = 'obs-forge.json'
 $script:ProfilePrefix = 'OBS-Forge '
@@ -402,7 +402,7 @@ function New-ForgeStreamSettings {
             }
             return [ordered]@{
                 rate_control = 'CBR'; bitrate = $Plan.Kbps; keyint_sec = 2; preset = 'p5'; tune = 'hq'
-                multipass = 'disabled'; profile = $EncProfile; bf = $Bf; lookahead = $false; adaptive_quantization = $true
+                multipass = 'qres'; profile = $EncProfile; bf = $Bf; lookahead = $false; adaptive_quantization = $true
             }
         }
         'amf' {

@@ -115,8 +115,10 @@ Test-Case 'golden: 1080p60/1080p30 NVENC match 0.1.0 except the fixed keys' {
                 $Key = $Prop.Name
                 if ($Key -eq 'preset2') { $Key = 'preset' }
                 if ($Key -eq 'psycho_aq') { $Key = 'adaptive_quantization' }
+                if ($Key -eq 'multipass') { continue }   # 0.5.0: OBS's own default instead of 'disabled'
                 AssertEq $Prop.Value $New.$Key "$Id $($Pair[0]) $($Prop.Name)->$Key"
             }
+            AssertEq 'qres' $New.multipass "$Id two-pass rate control"
             Assert ($null -eq $New.PSObject.Properties['preset2']) "$Id $($Pair[0]) has no legacy preset2"
             Assert ($null -eq $New.PSObject.Properties['psycho_aq']) "$Id $($Pair[0]) has no legacy psycho_aq"
         }

@@ -30,7 +30,7 @@ was silently ignored (it ran P5). 0.2.0 writes the current keys and upgrades old
 | Key | Value | Why |
 |---|---|---|
 | `Encoder` | `obs_nvenc_h264_tex` | H.264 8-bit. Twitch/Kick/Rumble ingest it everywhere; AV1/HEVC are not accepted at 1080p. |
-| `RecEncoder` | `obs_nvenc_hevc_tex` | HEVC is a second NVENC session, used only for recording. |
+| `RecEncoder` | `none` (Record presets: `obs_nvenc_hevc_tex`) | Recordings and the replay buffer share the stream encode. Record presets use their own HEVC encoder. |
 | `RecTracks` | `13` | Bit mask: tracks 1, 3 and 4 - programme, plus two spare tracks. |
 | `RecFormat2` | `hybrid_mp4` | MP4 that stays playable after a crash or power cut. |
 | `RecRB` / `RecRBTime` | `true` / 60 | 60 s replay buffer (start it from the Controls dock). |
@@ -43,11 +43,11 @@ was silently ignored (it ran P5). 0.2.0 writes the current keys and upgrades old
 | Key | Value | Why |
 |---|---|---|
 | `rate_control` | `CBR` | Constant bitrate is what the ingest expects. |
-| `bitrate` | 6000 / 4500 | Twitch's 1080p ceiling is 6000; 4500 is the safe profile. |
+| `bitrate` | 6000 / 4500 | Twitch's own numbers for 1080p60 and 1080p30. |
 | `keyint_sec` | 2 | Twitch recommends 2 s. |
 | `preset` | `p5` | NVENC preset (P1 fastest … P7 slowest); P5 is OBS's default and Twitch's "Quality". |
 | `tune` | `hq` | Higher quality per bit. |
-| `multipass` | `disabled` | One pass; two passes cost GPU. |
+| `multipass` | `qres` | OBS's default: a quarter-resolution first pass spends a fixed bitrate better. `fullres` costs more GPU for little. |
 | `profile` | `high` | Widest player support for H.264. |
 | `bf` | 2 | Two B-frames, as Twitch and YouTube recommend. HEVC streams use 2 only where the NVENC probe reports HEVC B-frames (Turing and newer). |
 | `lookahead` | `false` | Look-ahead adds latency and GPU. |
@@ -66,7 +66,7 @@ encoder: one video encode, see [PRESETS.md](PRESETS.md#recording-modes)) and hav
 | `preset` | `p5` | Same quality preset as the stream. |
 | `profile` | `main` | 8-bit HEVC. Never `main10` on an SDR canvas. |
 | `bf` | 2 | Where the GPU supports them (the installer asks the NVENC probe), else 0. |
-| `multipass` | `qres` | Quarter-resolution motion search, faster than full. |
+| `multipass` | `qres` | OBS's default. |
 
 ## `[Output]`
 

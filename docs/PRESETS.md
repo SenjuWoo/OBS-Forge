@@ -57,7 +57,7 @@ power cut leaves a playable file. OBS's file splitting is off; turn it on under
 
 | Family | Stream (H.264 / HEVC) | Record | Picked when |
 |---|---|---|---|
-| NVIDIA NVENC | `obs_nvenc_h264_tex` / `obs_nvenc_hevc_tex`, P5, hq, AQ on | HEVC (H.264 on cards without HEVC) | `obs-nvenc-test` reports NVENC |
+| NVIDIA NVENC | `obs_nvenc_h264_tex` / `obs_nvenc_hevc_tex`, P5, hq, two passes (quarter resolution), AQ on | HEVC (H.264 on cards without HEVC) | `obs-nvenc-test` reports NVENC |
 | AMD AMF | `h264_texture_amf` / `h265_texture_amf`, quality | HEVC (or H.264) | `obs-amf-test` reports an AMD encoder |
 | Intel Quick Sync | `obs_qsv11_v2` / `obs_qsv11_hevc`, TU2 | HEVC (or H.264) | `obs-qsv-test` reports an Intel encoder |
 | x264 | `obs_x264`, veryfast, high | shares the stream encoder (light) | nothing else found |

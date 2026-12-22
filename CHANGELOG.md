@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 (2026-12-22)
+
+- **Better picture at the same bitrate on NVIDIA.** Stream presets use two-pass rate control
+  (`multipass` = `qres`), which is OBS's own default. Until now the pack switched it off, so a
+  profile was a step below what OBS picks by itself. Re-run `Install.cmd` to upgrade; your
+  account, hotkeys and own settings stay.
+- `docs/SETTINGS.md` describes the shared recording encoder that 0.3.0 introduced.
+
 ## 0.4.0 (2026-12-15)
 
 - **Machine-readable doctor and listing.** `Verify.ps1 -Json` prints one compact JSON object

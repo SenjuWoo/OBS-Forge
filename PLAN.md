@@ -5,6 +5,7 @@ Open rows only. Finished work lives in `CHANGELOG.md` and git history.
 | ID | Task | Status | Owner | Verify |
 |---|---|---|---|---|
 | V5 | Upload `docs/presentation/social-preview.png` as the GitHub social preview (Settings > General > Social preview) | pending | owner (no API) | `gh repo view SenjuWoo/OBS-Forge --json usesCustomOpenGraphImage` is true |
+| N1 | Re-run the NVENC presets in a real OBS with `multipass` = `qres` on the stream (0.5.0) | pending | – | `tests\Runtime-Smoke.ps1 -Preset all` exit 0 and the OBS log shows `multipass: qres` for the stream encoder |
 | R1 | Re-prove every preset on OBS 33.1 when it ships stable (33.1.0-beta1 out 2026-12-04; 33.0.3 is the tested stable) | pending | – | `tests\Runtime-Smoke.ps1 -Preset all` exit 0 on 33.1; diff the encoder/frontend keys against 33.0.3 source |
 | Q1 | Field-test the AMF and Quick Sync presets on real hardware | pending | needs an AMD / Intel GPU | `tests\Runtime-Smoke.ps1 -Preset all -Encoder amf` (and `qsv`) exit 0 |
 
@@ -16,6 +17,8 @@ Why each OBS key is what it is. Ground truth: OBS 33.0.2 source (tag `33.0.2`, 1
 - NVENC (`obs_nvenc_{h264,hevc,av1}_tex`) reads `preset` and `adaptive_quantization`
   (`plugins/obs-nvenc/nvenc-properties.c:16,21`); `nvenc-compat.c:20-23` maps `preset2` only
   for the pre-31 `jim_*`/`ffmpeg_nvenc` ids, so the legacy keys are a Verify FAIL.
+- NVENC stream `multipass` = `qres`: OBS's default (`nvenc-properties.c`, `nvenc_defaults_base`).
+  Look-ahead stays off on purpose (extra delay and GPU work); OBS turns it on where supported.
 - Global audio devices load only from `DesktopAudioDevice1` / `AuxAudioDevice1`
   (`frontend/widgets/OBSBasic_SceneCollections.cpp:1007-1012,1259-1264`): the collections
   carry both.
