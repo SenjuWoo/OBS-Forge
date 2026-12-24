@@ -1,23 +1,22 @@
 # STATE · OBS-Forge
 
-**Version 0.5.0** committed, not released. Latest release: 0.4.0 (tag `v0.4.0` = 48dcc62). Release history: `CHANGELOG.md` and
+**Version 0.5.1**, released 2026-12-23 (tag `v0.5.1` = 3210397). Release history: `CHANGELOG.md` and
 git tags.
 
 **Goal.** A fresh OBS install that streams or records well in one install step, on any GPU:
 SDR 8-bit Rec.709, presets for Twitch/Kick/Rumble, YouTube, recording and vertical, a ready
 scene collection, with no private scenes, overlays, keys or machine paths.
 
-**Last known good.** v0.4.0 (2026-12-15): suite PASS on Windows PowerShell 5.1 and pwsh 7
-locally; CI `verify` (powershell + pwsh) and CodeQL green on 48dcc62; open alerts 0
-(Dependabot, code scanning, secret scanning). The downloaded release zip matches the built
-sha256, installs every preset into a temp root and verifies PASS on both shells; `Verify.ps1`
-against this PC's OBS config (read-only) PASS. Runtime-proven in a real OBS 33.0.3 with NVIDIA
+**Last known good.** v0.5.1 (2026-12-23): CI `verify` (full suite, powershell + pwsh) and CodeQL
+green on 3210397; open alerts 0 (Dependabot, code scanning, secret scanning). The downloaded
+release zip (sha256 `26041fcf...8ea2`) matches the build, installs every preset into a temp root
+and verifies PASS on both shells; `Verify.ps1` against this PC's OBS config (read-only) PASS. Runtime-proven in a real OBS 33.0.3 with NVIDIA
 NVENC (`tests\Runtime-Smoke.ps1 -Preset all`, 0.3.1): every preset records, the scenes and
-audio devices load, and OBS logs the encoder settings the installer wrote. 0.3.2 and 0.4.0
-change no encoder or config output; 0.5.0 changes one stream key (`multipass` = `qres`) that has
+audio devices load, and OBS logs the encoder settings the installer wrote. 0.3.2, 0.4.0
+and 0.5.1 change no encoder or config output; 0.5.0 changes one stream key (`multipass` = `qres`) that has
 not run in a real OBS yet (PLAN N1).
 
-**NEXT ACTION.** PLAN N1 with OBS closed, then release 0.5.0 (`docs/RELEASE.md`). Owner: upload `docs/presentation/social-preview.png`
+**NEXT ACTION.** PLAN N1 with OBS closed. Owner: upload `docs/presentation/social-preview.png`
 as the GitHub social preview (no API).
 
 **Open limits.**
