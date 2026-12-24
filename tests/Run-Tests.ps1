@@ -573,6 +573,25 @@ Test-Case 'agent docs: AGENTS.md is the one home and its commands exist' {
     }
 }
 
+Test-Case 'uabs-companion.json names real files, flags and the release zip' {
+    $C = Read-Json (Join-Path $Root 'uabs-companion.json')
+    AssertEq 1 $C.schema 'schema'
+    AssertEq 'obs-forge' $C.id 'id'
+    AssertEq (Read-Json (Join-Path $Root 'upstreams.json')).owner $C.id 'same owner id as upstreams.json'
+    Assert ("OBS-Forge-$(Get-ForgeVersion).zip" -like $C.entry.install.asset) 'asset pattern matches the release zip'
+    foreach ($F in @($C.entry.markers) + $C.entry.install.entrypoint + $C.entry.update.entrypoint) {
+        Assert (Test-Path -LiteralPath (Join-Path $Root $F)) "names a real file: $F"
+    }
+    foreach ($Command in @(, @($C.entry.doctor.entrypoint)) + @(, @($C.entry.capabilities.list)) + @(, @($C.entry.uninstall.entrypoint))) {
+        $At = [array]::FindIndex([string[]]$Command, [Predicate[string]] { param($Part) $Part -like '*.ps1' })
+        Assert ($At -ge 0) "names a script: $($Command -join ' ')"
+        $Known = @((Get-Command (Join-Path $Root $Command[$At])).Parameters.Keys)
+        foreach ($Flag in @($Command | Select-Object -Skip ($At + 1))) {
+            Assert ($Known -contains $Flag.TrimStart('-')) "$($Command[$At]) has $Flag"
+        }
+    }
+}
+
 Test-Case 'public text names no machine, user or private path' {
     # Tracked text must not carry this PC's user name, home path, drive layout or an MSIX
     # package family id. The patterns come from the environment, so this file leaks nothing.
@@ -615,7 +634,7 @@ Test-Case 'release zip holds runtime files only' {
         foreach ($Not in 'AGENTS.md', 'CLAUDE.md', 'QUALITY.md', 'STATE.md', 'PLAN.md', 'docs/RELEASE.md') {
             Assert ($Names -notcontains $Not) "zip has no $Not"
         }
-        foreach ($Need in 'Install.ps1', 'Verify.ps1', 'Uninstall.ps1', 'lib/OBSForge.psm1', 'presets/presets.psd1', 'docs/SETTINGS.md') {
+        foreach ($Need in 'Install.ps1', 'Verify.ps1', 'Uninstall.ps1', 'lib/OBSForge.psm1', 'presets/presets.psd1', 'docs/SETTINGS.md', 'uabs-companion.json') {
             Assert ($Names -contains $Need) "zip has $Need"
         }
     }

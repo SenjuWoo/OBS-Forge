@@ -2,7 +2,8 @@
 <#
 Builds dist\OBS-Forge-<version>.zip from a committed revision (default HEAD) with
 `git archive`, so the zip holds exactly what that commit holds - never stray local files.
-Only runtime files go in: scripts, launchers, lib, presets, docs, README, LICENSE.
+Only runtime files go in: scripts, launchers, lib, presets, docs, README, LICENSE and the
+Starter Bundle's uabs-companion.json.
 
     .\tools\Build-Release.ps1
     .\tools\Build-Release.ps1 -Ref v0.2.0 -OutDir dist
@@ -23,9 +24,9 @@ $Version = Get-ForgeVersion
 # Runtime files only (build hygiene: no tests, plans, state, changelog or CI in the zip).
 $Include = @(
     'Install.cmd', 'Install.ps1', 'Verify.cmd', 'Verify.ps1', 'Uninstall.cmd', 'Uninstall.ps1',
-    'lib', 'presets', 'docs', 'README.md', 'LICENSE'
+    'lib', 'presets', 'docs', 'README.md', 'LICENSE', 'uabs-companion.json'
 )
-$MustHave = @('Install.cmd', 'Install.ps1', 'Verify.ps1', 'Uninstall.ps1', 'lib/OBSForge.psm1', 'presets/presets.psd1', 'README.md', 'LICENSE')
+$MustHave = @('Install.cmd', 'Install.ps1', 'Verify.ps1', 'Uninstall.ps1', 'lib/OBSForge.psm1', 'presets/presets.psd1', 'README.md', 'LICENSE', 'uabs-companion.json')
 $MustNot = '^(tests|tools|\.github)/|^(PLAN|STATE|WORKSPACE_OWNERSHIP|CHANGELOG|AGENTS|CLAUDE|QUALITY)\.md$|^docs/RELEASE\.md$|^backups/'
 
 $Sha = (git -C $Root rev-parse $Ref).Trim()

@@ -34,7 +34,8 @@ ownership rules exclude).
 
 **Map.** `Install.ps1` / `Verify.ps1` / `Uninstall.ps1` (+ `.cmd` launchers), `lib/OBSForge.psm1`
 (builders, probes, install logic), `presets/presets.psd1` (catalogue), `tests/` (suite,
-runtime smoke, 0.1.0 fixtures), `tools/` (release zip, screenshots, presentation), `docs/`.
+runtime smoke, 0.1.0 fixtures), `tools/` (release zip, screenshots, presentation), `docs/`,
+`uabs-companion.json` (the Starter Bundle's entry for this pack).
 
 **Commands.** Agent contract and gate: `AGENTS.md`. Release: `docs/RELEASE.md`. Gate result:
 see the `Tests: PASS (...)` line of `tests/Run-Tests.ps1`.

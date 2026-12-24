@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "id": "obs-forge",
+  "entry": {
+    "title": "OBS-Forge",
+    "repo": "https://github.com/SenjuWoo/OBS-Forge",
+    "install": {
+      "kind": "release_zip",
+      "asset": "OBS-Forge-*.zip",
+      "entrypoint": "Install.ps1",
+      "note": "runs from its folder; writes OBS profiles and scene collections after a backup"
+    },
+    "update": {
+      "entrypoint": "Install.ps1",
+      "note": "re-run from the new version; accounts, hotkeys and own settings stay"
+    },
+    "uninstall": {
+      "entrypoint": [
+        "Uninstall.ps1",
+        "-Force"
+      ]
+    },
+    "doctor": {
+      "entrypoint": [
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "Verify.ps1",
+        "-Json",
+        "-NoProbe"
+      ],
+      "note": "read-only; never starts OBS. Without -NoProbe it also runs OBS's own encoder tests."
+    },
+    "markers": [
+      "Install.ps1",
+      "Verify.ps1",
+      "lib/OBSForge.psm1",
+      "presets/presets.psd1"
+    ],
+    "capabilities": {
+      "cli": null,
+      "list": [
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "Install.ps1",
+        "-List",
+        "-Json"
+      ],
+      "mcp": false,
+      "skills": [],
+      "gui": false
+    },
+    "requires": [
+      "OBS Studio 31+",
+      "Windows PowerShell 5.1 or PowerShell 7"
+    ],
+    "platforms": [
+      "windows"
+    ],
+    "notes": "OBS Studio profiles and scene collections for the encoder the PC has: Twitch, Kick, Rumble, YouTube, recording and vertical. The .cmd launchers pause for people; agents call the .ps1 files. An install needs OBS closed and a terminal that no packaged (MSIX) app started."
+  }
+}

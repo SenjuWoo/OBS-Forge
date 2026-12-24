@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1 (2026-12-23)
+
+- `uabs-companion.json` tells the Ultimate AI Starter Bundle how to find, check, install and
+  remove the pack, so OBS-Forge shows up in the bundle's list of forges. It is part of the
+  release zip. Presets, profiles and scripts are unchanged from 0.5.0.
+
 ## 0.5.0 (2026-12-22)
 
 - **Better picture at the same bitrate on NVIDIA.** Stream presets use two-pass rate control
