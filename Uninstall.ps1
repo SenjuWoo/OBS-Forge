@@ -31,6 +31,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'lib\OBSForge.psm1') -Force
+# .NET resolves a relative path against another folder than PowerShell does.
+$ConfigRoot = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ConfigRoot)
 
 $Next = 'powershell -NoProfile -ExecutionPolicy Bypass -File Uninstall.ps1 -Force'
 $Unknown = Get-ForgeUnknownArgs $Rest

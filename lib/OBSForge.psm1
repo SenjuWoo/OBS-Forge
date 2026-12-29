@@ -13,7 +13,7 @@ Every OBS key written here was checked against the OBS 33.0.2 source:
   frontend/widgets/OBSBasic_SceneCollections.cpp (global audio device keys)
 #>
 
-$script:PackVersion = '0.5.1'
+$script:PackVersion = '0.5.2'
 $script:PackRoot = Split-Path -Parent $PSScriptRoot
 $script:MarkerName = 'obs-forge.json'
 $script:ProfilePrefix = 'OBS-Forge '
@@ -598,11 +598,21 @@ function Write-ForgeText {
     param([string]$Path, [string]$Text, [switch]$Bom)
     $Enc = $script:Utf8NoBom
     if ($Bom) { $Enc = $script:Utf8Bom }
-    # Write to a temp file in the same folder, then move: a crash never leaves half a file.
-    $Tmp = "$Path.forge-tmp"
-    [System.IO.File]::WriteAllText($Tmp, $Text, $Enc)
-    if (Test-Path -LiteralPath $Path) { Remove-Item -LiteralPath $Path -Force }
-    Move-Item -LiteralPath $Tmp -Destination $Path
+    # Write to a temp file in the same folder, then swap: the old file is there until the new one is.
+    # A failure is thrown here, because this module does not inherit the caller's ErrorActionPreference.
+    $Full = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
+    $Tmp = "$Full.forge-tmp"
+    try {
+        [System.IO.File]::WriteAllText($Tmp, $Text, $Enc)
+        if ([System.IO.File]::Exists($Full)) {
+            $Attr = [System.IO.File]::GetAttributes($Full)
+            if ($Attr -band [System.IO.FileAttributes]::ReadOnly) { [System.IO.File]::SetAttributes($Full, $Attr -bxor [System.IO.FileAttributes]::ReadOnly) }
+            [System.IO.File]::Replace($Tmp, $Full, [NullString]::Value)
+        }
+        else { [System.IO.File]::Move($Tmp, $Full) }
+    }
+    catch { throw "could not write ${Full}: $($_.Exception.GetBaseException().Message)" }
+    finally { if ([System.IO.File]::Exists($Tmp)) { try { [System.IO.File]::Delete($Tmp) } catch { } } }
 }
 
 # --------------------------------------------------------------------------------------

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.2 (2026-12-29)
+
+- **Installing into a relative folder no longer deletes the profile.** `-ConfigRoot .\portable\...`
+  emptied the installed profile and still reported success. A file another program holds open is
+  now an error that leaves the old file in place, where it used to say `reapplied`.
+- Choosing exactly one preset shows the profile and scene collection to pick, and "Open OBS now"
+  opens on them. Both were blank, so OBS came up on the last used profile.
+
 ## 0.5.1 (2026-12-23)
 
 - `uabs-companion.json` tells the Ultimate AI Starter Bundle how to find, check, install and

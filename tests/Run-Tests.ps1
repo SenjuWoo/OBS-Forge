@@ -229,6 +229,23 @@ Test-Case 'scene collection: audio, game capture, centred labels, canvas-relativ
     }
 }
 
+Test-Case 'a relative -ConfigRoot and a locked file never lose a profile' {
+    $R = New-Root 'relative'
+    [void](Invoke-Script 'Install.ps1' @('-ConfigRoot', $R, '-NoProbe', '-Encoder', 'nvenc', '-Preset', '1080p60', '-IgnoreRunning'))
+    $D = Join-Path $R 'basic\profiles\OBS-Forge 1080p60'
+    Push-Location (Split-Path -Parent $R)
+    try { $I = Invoke-Script 'Install.ps1' @('-ConfigRoot', ('.\' + (Split-Path -Leaf $R)), '-NoProbe', '-Encoder', 'x264', '-Preset', '1080p60', '-Force', '-IgnoreRunning') }
+    finally { Pop-Location }
+    AssertEq 0 $I.Code "relative install exit`n$($I.Out)"
+    AssertEq 'obs_x264' (Read-Ini (Join-Path $D 'basic.ini'))['AdvOut']['Encoder'] "the relative path wrote the real profile`n$($I.Out)"
+    $Lock = [System.IO.File]::Open((Join-Path $D 'streamEncoder.json'), 'Open', 'Read', 'Read')
+    try { $L = Invoke-Script 'Install.ps1' @('-ConfigRoot', $R, '-NoProbe', '-Encoder', 'nvenc', '-Preset', '1080p60', '-Force', '-IgnoreRunning') }
+    finally { $Lock.Close() }
+    Assert ($L.Code -ne 0) "a file it could not write is a failure`n$($L.Out)"
+    Assert (Test-Path -LiteralPath (Join-Path $D 'streamEncoder.json')) 'the locked file is still there'
+    Assert (-not @(Get-ChildItem -LiteralPath $D -Filter '*.forge-tmp').Count) 'no temp file is left'
+}
+
 Test-Case 'clean install, verify, re-run, force, encoder switch' {
     $R = New-Root 'clean'
     $I = Invoke-Script 'Install.ps1' @('-ConfigRoot', $R, '-NoProbe', '-Encoder', 'nvenc', '-IgnoreRunning')
@@ -255,6 +272,7 @@ Test-Case 'clean install, verify, re-run, force, encoder switch' {
     $A = Invoke-Script 'Install.ps1' @('-ConfigRoot', $Auto, '-NoProbe', '-Preset', '1080p60', '-IgnoreRunning')
     $env:OBSFORGE_GPU_NAMES = 'Microsoft Basic Display Adapter'
     AssertEq 'h264_texture_amf' (Read-Ini (Join-Path $Auto 'basic\profiles\OBS-Forge 1080p60\basic.ini'))['AdvOut']['Encoder'] "auto picks AMF from an AMD GPU name`n$($A.Out)"
+    Assert ($A.Out -match 'Profile menu -> OBS-Forge 1080p60\.\s+Scene Collection menu -> OBS-Forge\.') "one preset names its profile and collection`n$($A.Out)"
     $B = Invoke-Script 'Install.ps1' @('-ConfigRoot', (New-Root 'auto2'), '-NoProbe', '-Preset', '1080p60', '-IgnoreRunning')
     Assert ($B.Out -match 'encoder: x264 \(CPU\)') "auto falls back to x264 with no known GPU`n$($B.Out)"
 

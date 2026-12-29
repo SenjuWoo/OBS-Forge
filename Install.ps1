@@ -49,6 +49,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'lib\OBSForge.psm1') -Force
+# .NET resolves a relative path against another folder than PowerShell does.
+$ConfigRoot = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ConfigRoot)
 $Version = Get-ForgeVersion
 $Families = Get-ForgeFamilies
 
@@ -161,7 +163,7 @@ if ($Menu) {
     }
 }
 
-$Selected = Get-ForgePreset $(if ($Preset) { $Preset } else { @('recommended') })
+$Selected = @(Get-ForgePreset $(if ($Preset) { $Preset } else { @('recommended') }))
 $Family = $Encoder
 if ($Family -eq 'auto') { $Family = $Detected }
 $Available = Test-ForgeEncoderAvailable $Family $Caps
