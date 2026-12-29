@@ -2,21 +2,15 @@
 
 Latest change, 0.5.2 (2026-12-29): see the top of `CHANGELOG.md`; evidence in `QUALITY.md`. The open rows of the audit of that day are in the bundle's `PLAN.md` (T01).
 
-**Version 0.5.2**, released 2026-12-23 (tag `v0.5.1` = 3210397). Release history: `CHANGELOG.md` and
+**Version 0.5.2**, released 2026-12-29 (tag `v0.5.2` = b86eb6d). Release history: `CHANGELOG.md` and
 git tags.
 
 **Goal.** A fresh OBS install that streams or records well in one install step, on any GPU:
 SDR 8-bit Rec.709, presets for Twitch/Kick/Rumble, YouTube, recording and vertical, a ready
 scene collection, with no private scenes, overlays, keys or machine paths.
 
-**Last known good.** v0.5.1 (2026-12-23): CI `verify` (full suite, powershell + pwsh) and CodeQL
-green on 3210397; open alerts 0 (Dependabot, code scanning, secret scanning). The downloaded
-release zip (sha256 `26041fcf...8ea2`) matches the build, installs every preset into a temp root
-and verifies PASS on both shells; `Verify.ps1` against this PC's OBS config (read-only) PASS. Runtime-proven in a real OBS 33.0.3 with NVIDIA
-NVENC (`tests\Runtime-Smoke.ps1 -Preset all`, 0.3.1): every preset records, the scenes and
-audio devices load, and OBS logs the encoder settings the installer wrote. 0.3.2, 0.4.0
-and 0.5.1 change no encoder or config output; 0.5.0 changes one stream key (`multipass` = `qres`) that has
-not run in a real OBS yet (PLAN N1).
+**Last known good.** v0.5.2 (2026-12-29), tag on b86eb6d: CI `verify` (powershell + pwsh, run 52625691756) and CodeQL (52625690892) green; open alerts 0. The downloaded release zip (sha256 `c9aaea2e9944793170968bbddba5166208b1b7026546ad21acf3b825a3921682`) equals the build, installs every preset into a temp root and verifies PASS (pwsh). Not installed into this PC's OBS config yet. Older runtime proof: real OBS 33.0.3 with NVIDIA NVENC (`tests\Runtime-Smoke.ps1 -Preset all`, 0.3.1).
+The `multipass` = `qres` stream key of 0.5.0 has not run in a real OBS yet (PLAN N1).
 
 **NEXT ACTION.** PLAN N1 with OBS closed. Owner: upload `docs/presentation/social-preview.png`
 as the GitHub social preview (no API).

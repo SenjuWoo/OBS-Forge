@@ -5,7 +5,7 @@ tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
 Version: 0.5.2
-Commit: ca3fa6708b14
+Commit: b86eb6d7294d
 Date: 2026-12-29
 Assessor: owner session; scores from the gate on both shells in CI, the 0.5.1 release checks, the OBS 33.0.3 source and the recorded 0.3.1 runtime smoke
 Verdict: usable-with-gaps
