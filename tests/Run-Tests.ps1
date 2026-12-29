@@ -239,9 +239,9 @@ Test-Case 'a relative -ConfigRoot and a locked file never lose a profile' {
     AssertEq 0 $I.Code "relative install exit`n$($I.Out)"
     AssertEq 'obs_x264' (Read-Ini (Join-Path $D 'basic.ini'))['AdvOut']['Encoder'] "the relative path wrote the real profile`n$($I.Out)"
     $Lock = [System.IO.File]::Open((Join-Path $D 'streamEncoder.json'), 'Open', 'Read', 'Read')
-    try { $L = Invoke-Script 'Install.ps1' @('-ConfigRoot', $R, '-NoProbe', '-Encoder', 'nvenc', '-Preset', '1080p60', '-Force', '-IgnoreRunning') }
+    try { $L = Invoke-ScriptSplit 'Install.ps1' @('-ConfigRoot', $R, '-NoProbe', '-Encoder', 'nvenc', '-Preset', '1080p60', '-Force', '-IgnoreRunning') }
     finally { $Lock.Close() }
-    Assert ($L.Code -ne 0) "a file it could not write is a failure`n$($L.Out)"
+    Assert ($L.Code -ne 0 -and "$($L.Out)$($L.Err)" -match 'could not write') "a file it could not write is a named failure`n$($L.Out)$($L.Err)"
     Assert (Test-Path -LiteralPath (Join-Path $D 'streamEncoder.json')) 'the locked file is still there'
     Assert (-not @(Get-ChildItem -LiteralPath $D -Filter '*.forge-tmp').Count) 'no temp file is left'
 }
