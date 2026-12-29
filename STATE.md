@@ -1,6 +1,8 @@
 # STATE · OBS-Forge
 
-**Version 0.5.1**, released 2026-12-23 (tag `v0.5.1` = 3210397). Release history: `CHANGELOG.md` and
+Latest change, 0.5.2 (2026-12-29): see the top of `CHANGELOG.md`; evidence in `QUALITY.md`. The open rows of the audit of that day are in the bundle's `PLAN.md` (T01).
+
+**Version 0.5.2**, released 2026-12-23 (tag `v0.5.1` = 3210397). Release history: `CHANGELOG.md` and
 git tags.
 
 **Goal.** A fresh OBS install that streams or records well in one install step, on any GPU:

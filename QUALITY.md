@@ -4,15 +4,16 @@ How good the current version really is, scored from evidence. "Done" means the
 tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
-Version: 0.5.1
-Commit: 3210397add3e
-Date: 2026-12-23
+Version: 0.5.2
+Commit: ca3fa6708b14
+Date: 2026-12-29
 Assessor: owner session; scores from the gate on both shells in CI, the 0.5.1 release checks, the OBS 33.0.3 source and the recorded 0.3.1 runtime smoke
 Verdict: usable-with-gaps
 Bar: OBS's own Auto-Configuration Wizard on a fresh install, and the public streamer preset packs (StreamElements / OBS.Live style setups)
 
 | Dimension | Score | Evidence |
 |---|---|---|
+| Relative config folder, locked file, single preset (0.5.2) | 4 | cmd: `tests/Run-Tests.ps1` in both PowerShells on GitHub, with a relative `-ConfigRoot`, a locked `streamEncoder.json` and one preset as cases of their own; the relative case emptied the profile on 0.5.1. Not checked: OBS itself opening on the named profile. |
 | Works as asked (profiles + collection for the PC's encoder, one step) | 4 | cmd: tests/Run-Tests.ps1 PASS on pwsh 7.7.1 and Windows PowerShell 5.1 (every preset x every family, install / re-run / -Force / upgrade from 0.1.0 / uninstall); run: Runtime-Smoke -Preset all in real OBS 33.0.3 NVENC at 0.3.1, every preset recorded with the logged settings equal to the JSON (no encoder output change since) |
 | Output quality (encoder settings against the bar) | 4 | run: (recorded at 0.3.1, not re-run here) OBS 33.0.3 log shows P5/CBR H.264 High or HEVC Main for stream presets and HEVC CQP 18 for record presets; seen: (recorded at 0.2.0) recorded frames with centred labels in 16:9 and 9:16; bitrates follow Twitch and YouTube published tables; 0.5.0 stream `multipass` equals OBS's default (nvenc-properties.c, tag 33.0.3), not yet run in OBS |
 | AMD AMF and Intel Quick Sync presets | 3 | cmd: the suite builds every preset for amf and qsv, installs all of them (-Encoder amf / qsv) and Verify passes them; keys come from OBS 33.0.2 source (texture-amf.cpp, obs-qsv11.c). Gap: never encoded by OBS on such a GPU |
