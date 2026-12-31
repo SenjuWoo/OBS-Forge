@@ -8,7 +8,9 @@
       "source": "obsproject/obs-studio",
       "tested": "33.0.3",
       "adopt": "docs/SETTINGS.md",
-      "note": "Every preset re-run in OBS 33.0.3; keys checked against the 33.0.2 source; 33.1 is not re-proven yet (PLAN.md R1)."
+      "note": "Every preset re-run in OBS 33.0.3; keys checked against the 33.0.2 source; 33.1 is not re-proven yet (PLAN.md R1).",
+      "hold": "33.1.0 is out; proving the presets on it means launching OBS (PLAN R1, tests/Runtime-Smoke.ps1), which starts the real app. Its release notes add ASIO and VST3 audio, require newer third-party plugins and restore the old Decklink audio behaviour. Lifts when the runtime smoke passes on 33.1.",
+      "hold_at": "33.1.0"
     },
     {
       "id": "microsoft-edge",
